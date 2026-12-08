@@ -497,6 +497,11 @@ class _PapyJarvisSettingsScreenState extends State<PapyJarvisSettingsScreen> {
                   icon: Icon(Icons.shield_outlined, size: 16),
                 ),
                 ButtonSegment(
+                  value: PersonalityArchetype.mentor,
+                  label: Text('Mentor', style: TextStyle(fontSize: 11)),
+                  icon: Icon(Icons.school_outlined, size: 16),
+                ),
+                ButtonSegment(
                   value: PersonalityArchetype.companion,
                   label: Text('Friend', style: TextStyle(fontSize: 11)),
                   icon: Icon(Icons.favorite_outline, size: 16),

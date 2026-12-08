@@ -28,8 +28,10 @@ import 'email_triage_service.dart';
 import 'finance_tracking_service.dart';
 import 'floating_copilot_service.dart';
 import 'form_filling_service.dart';
+import 'guardrail_service.dart';
 import 'hermes_evolution_service.dart';
 import 'inbox_service.dart';
+import 'offline_command_service.dart';
 import 'papyjarvis_tools_service.dart';
 import 'macro_recorder_service.dart';
 import 'message_drafting_service.dart';
@@ -870,6 +872,29 @@ class PapyJarvisService extends ChangeNotifier {
       notifyListeners();
       await _voice.speak(reply);
       return;
+    }
+
+    // 2a. Offline fallback: simple on-device commands (volume, brightness,
+    // torch, time/date, battery, calculator, to-dos) run locally with no
+    // network or LLM call. Compound requests containing " and " are left
+    // for the multi-task decoupler below, except to-do adds whose titles
+    // may legitimately contain "and".
+    if (SettingsService.instance.offlineFallbackEnabled) {
+      final offlineMatch = OfflineCommandService.match(trimmed);
+      final isCompound = lower.contains(' and ') &&
+          offlineMatch?.type != OfflineActionType.addTodo;
+      if (offlineMatch != null && !isCompound) {
+        final offlineReply =
+            await OfflineCommandService.instance.tryHandle(trimmed);
+        if (offlineReply != null) {
+          _lastPapyJarvisSpeech = offlineReply;
+          _phase = PapyJarvisPhase.speaking;
+          _statusMessage = 'OFFLINE COMMAND';
+          notifyListeners();
+          await _voice.speak(offlineReply);
+          return;
+        }
+      }
     }
 
     // 2b. Autonomous Form Filling (USER.md + Long-Term Memory)
@@ -2854,19 +2879,30 @@ Mastering the boundless road.
       case PapyJarvisIntentType.action:
         final goal = intent.actionGoal ?? trimmed;
 
-        // Foundation: Permission system check before risky actions
-        if (SettingsService.instance.confirmRiskyActions) {
-          final assessment = SecurityAlertService.instance.evaluateActionRisk(goal);
-          if (assessment.requiresConfirmation) {
-            final confirmPrompt = 'Sir, this action involves high-risk operations: ${assessment.reason}. Do you confirm execution?';
-            _lastPapyJarvisSpeech = confirmPrompt;
-            _phase = PapyJarvisPhase.speaking;
-            _statusMessage = 'CONFIRMATION REQUIRED // HIGH RISK';
-            notifyListeners();
-            await _voice.speak(confirmPrompt);
-            await SecurityAlertService.instance.dispatchSecurityAlert('High-risk operation prompted: $goal');
-            return;
-          }
+        // Foundation: per-app guardrails before risky actions.
+        // High-risk goals (send/pay/call/delete…) consult the user's
+        // guardrail policy and are audit-logged. Even with confirmations
+        // switched off, an explicit "always block" policy still wins.
+        await GuardrailService.instance.init();
+        final guardContext = PapyJarvisApp.navigatorKey.currentContext;
+        final guardAllowed = SettingsService.instance.confirmRiskyActions
+            ? await GuardrailService.instance.confirmIfNeeded(
+                guardContext,
+                goal: goal,
+              )
+            : GuardrailService.instance.evaluate(goal: goal).decision !=
+                GuardrailDecision.block;
+        if (!guardAllowed) {
+          const blockedSpeech =
+              'Sir, I have not run that high-risk action. It was stopped by your guardrails — see Settings, Guardrails and Audit Log, if you would like to allow it.';
+          _lastPapyJarvisSpeech = blockedSpeech;
+          _phase = PapyJarvisPhase.speaking;
+          _statusMessage = 'GUARDRAIL // ACTION NOT RUN';
+          notifyListeners();
+          await _voice.speak(blockedSpeech);
+          await SecurityAlertService.instance.dispatchSecurityAlert(
+              'High-risk action stopped by guardrails: $goal');
+          return;
         }
 
         _currentTaskGoal = goal;

@@ -294,6 +294,38 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Offline fallback: simple on-device commands (volume, brightness, torch,
+  /// time, calculator, to-dos) are handled locally without any network or
+  /// LLM call. Enabled by default; only a safety/privacy switch — nothing
+  /// leaves the device either way.
+  bool get offlineFallbackEnabled =>
+      _prefs?.getBool('papyjarvis_offline_fallback') ?? true;
+  Future<void> setOfflineFallbackEnabled(bool value) async {
+    await _prefs?.setBool('papyjarvis_offline_fallback', value);
+    notifyListeners();
+  }
+
+  /// Whether PapyJarvis may quietly check GitHub Releases for a newer build
+  /// (manual "Check for updates" in Settings always works regardless).
+  bool get autoCheckUpdates =>
+      _prefs?.getBool('papyjarvis_auto_check_updates') ?? true;
+  Future<void> setAutoCheckUpdates(bool value) async {
+    await _prefs?.setBool('papyjarvis_auto_check_updates', value);
+    notifyListeners();
+  }
+
+  DateTime? get lastUpdateCheckAt {
+    final raw = _prefs?.getString('papyjarvis_last_update_check');
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  Future<void> setLastUpdateCheckAt(DateTime value) async {
+    await _prefs?.setString(
+      'papyjarvis_last_update_check',
+      value.toIso8601String(),
+    );
+  }
+
   ThemeMode get themeMode {
     final raw = _prefs?.getString('ui_theme_mode') ?? 'system';
     return ThemeMode.values.firstWhere(

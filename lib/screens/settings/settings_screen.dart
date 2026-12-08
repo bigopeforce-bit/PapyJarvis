@@ -5,6 +5,11 @@ import '../../services/personality_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/telegram_service.dart';
 import '../../widgets/glass_widgets.dart';
+import '../guardrails/guardrails_screen.dart';
+import '../health/health_check_screen.dart';
+import '../memory/memory_studio_screen.dart';
+import '../routines/routine_builder_screen.dart';
+import '../updater/app_updates_screen.dart';
 import 'papyjarvis_settings_screen.dart';
 import 'permissions_screen.dart';
 
@@ -290,6 +295,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: const Color(0xFFF472B6),
                 ),
                 _appearanceCard(),
+                const SizedBox(height: 22),
+
+                _sectionHeader(
+                  icon: Icons.handyman_rounded,
+                  title: 'PapyJarvis Toolkit',
+                  color: const Color(0xFF34D399),
+                ),
+                _toolkitCard(),
               ],
             ),
           ),
@@ -594,6 +607,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _toolkitCard() {
+    Widget tile({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required Widget screen,
+    }) {
+      return ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => screen),
+          );
+        },
+      );
+    }
+
+    return GlassCard(
+      borderRadius: 22,
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          tile(
+            icon: Icons.alt_route_rounded,
+            title: 'Routine Builder',
+            subtitle:
+                'Build volume/brightness/torch routines and swap skill packs',
+            screen: const RoutineBuilderScreen(),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          tile(
+            icon: Icons.psychology_outlined,
+            title: 'Memory Studio',
+            subtitle: 'View and edit SOUL.md, USER.md, AGENT.md and learned facts',
+            screen: const MemoryStudioScreen(),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          tile(
+            icon: Icons.health_and_safety_outlined,
+            title: 'Health Check',
+            subtitle:
+                'Permissions, AI provider, guardrails and offline mode — with one-tap fixes',
+            screen: const HealthCheckScreen(),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          tile(
+            icon: Icons.shield_outlined,
+            title: 'Guardrails & Audit Log',
+            subtitle:
+                'Per-app policies for send/pay/delete/call, plus every guarded decision',
+            screen: const GuardrailsScreen(),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+          tile(
+            icon: Icons.system_update_rounded,
+            title: 'App Updates',
+            subtitle: 'Check GitHub Releases for a newer PapyJarvis build',
+            screen: const AppUpdatesScreen(),
+          ),
+        ],
       ),
     );
   }

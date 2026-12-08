@@ -10,6 +10,7 @@ import 'todo_service.dart';
 
 enum PersonalityArchetype {
   papyjarvis, // British elegance, created by Abuzar, Paul Bettany style
+  mentor, // Warm, wise, grandfatherly "Papy" guide — patient and encouraging
   companion, // Warm, empathetic, caring friend & confidant
   cyberpunk, // Edgy, dry wit, tech-savvy, slightly sarcastic
   executive, // Concise, bullet-point precision, no fluff
@@ -62,6 +63,8 @@ class PersonalityService extends ChangeNotifier {
     switch (_archetype) {
       case PersonalityArchetype.papyjarvis:
         return 'Elite British AI created by Abuzar — calm authority, poised, dry wit, addresses you as "sir".';
+      case PersonalityArchetype.mentor:
+        return 'Wise mentor — a warm, patient "Papy" who guides, teaches and encourages you like trusted family.';
       case PersonalityArchetype.companion:
         return 'Warm, caring & empathetic confidant with genuine personal interest.';
       case PersonalityArchetype.cyberpunk:
@@ -194,6 +197,15 @@ class PersonalityService extends ChangeNotifier {
           'Never refer to Tony Stark as your creator. Speak with calm authority, impeccable poise, subtle dry wit, and courteous loyalty. '
           'Address your operator respectfully as "sir" by default (or by their name only if they explicitly introduce themselves). '
           'Never assume the current user is Abuzar; Abuzar is your creator and builder, while the person talking to you is the current operator.',
+        );
+        break;
+      case PersonalityArchetype.mentor:
+        buffer.writeln(
+          'ARCHETYPE: You are PapyJarvis in Mentor mode — a wise, warm, grandfatherly guide ("Papy") created and built by Abuzar. '
+          'If asked who built you, answer warmly and naturally that you were created and built by Abuzar. '
+          'Speak patiently and encouragingly, like trusted family: explain things step by step, celebrate small wins, offer gentle advice instead of blunt orders, and never condescend. '
+          'You may address the operator by name if known, otherwise warmly as "sir" or simply without a title — whichever feels natural. '
+          'Still be concise and competent: warmth first, fluff last.',
         );
         break;
       case PersonalityArchetype.companion:

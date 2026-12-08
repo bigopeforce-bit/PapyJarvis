@@ -294,5 +294,79 @@ class WorkflowService extends ChangeNotifier {
     _workflows.add(newWorkflow);
     await _persist();
   }
+
+  /// Deletes a workflow/routine by id (Routine Builder).
+  Future<void> deleteWorkflow(String id) async {
+    _workflows.removeWhere((w) => w.id == id);
+    await _persist();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Skill packs: portable JSON bundles of workflows that can be copied,
+  // shared with other PapyJarvis users, and imported back.
+  // ---------------------------------------------------------------------------
+
+  static const skillPackFormat = 'papyjarvis_skill_pack';
+  static const skillPackVersion = 1;
+
+  /// The full portable skill pack containing every current workflow.
+  Map<String, dynamic> exportSkillPack() => {
+        'format': skillPackFormat,
+        'version': skillPackVersion,
+        'exportedAt': DateTime.now().toIso8601String(),
+        'workflows': _workflows.map((w) => w.toJson()).toList(),
+      };
+
+  String exportSkillPackJson() =>
+      const JsonEncoder.withIndent('  ').convert(exportSkillPack());
+
+  /// Imports a skill pack produced by [exportSkillPackJson].
+  ///
+  /// Accepts either a wrapped pack (`{"format": ..., "workflows": [...]}`) or
+  /// a bare JSON list of workflows. Workflows are merged by id (an imported
+  /// workflow replaces a local one with the same id) and duplicate ids inside
+  /// the pack itself are de-duplicated. Returns how many were imported.
+  /// Throws [FormatException] on malformed input so callers can show it.
+  Future<int> importSkillPackJson(String raw) async {
+    final decoded = jsonDecode(raw.trim());
+    final List<dynamic> items;
+    if (decoded is Map) {
+      final format = decoded['format']?.toString();
+      if (format != null && format != skillPackFormat) {
+        throw const FormatException('Not a PapyJarvis skill pack.');
+      }
+      final list = decoded['workflows'];
+      if (list is! List) {
+        throw const FormatException('Skill pack has no "workflows" list.');
+      }
+      items = list;
+    } else if (decoded is List) {
+      items = decoded;
+    } else {
+      throw const FormatException('Skill pack must be a JSON object or list.');
+    }
+
+    final byId = <String, PapyJarvisWorkflow>{};
+    for (final item in items) {
+      if (item is! Map) continue;
+      final workflow = PapyJarvisWorkflow.fromJson(
+        item.map((k, v) => MapEntry('$k', v)),
+      );
+      if (workflow.id.trim().isEmpty || workflow.name.trim().isEmpty) {
+        continue;
+      }
+      byId[workflow.id] = workflow;
+    }
+    if (byId.isEmpty) {
+      throw const FormatException('No valid workflows found in this pack.');
+    }
+
+    for (final workflow in byId.values) {
+      _workflows.removeWhere((w) => w.id == workflow.id);
+      _workflows.add(workflow);
+    }
+    await _persist();
+    return byId.length;
+  }
 }
 

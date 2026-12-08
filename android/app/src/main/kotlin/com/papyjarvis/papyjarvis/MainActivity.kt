@@ -726,6 +726,26 @@ class MainActivity : FlutterActivity() {
                         AgentAccessibilityService.isConnected
                     )
 
+                    "getAppVersion" -> {
+                        try {
+                            val info = packageManager.getPackageInfo(packageName, 0)
+                            @Suppress("DEPRECATION")
+                            val code = if (Build.VERSION.SDK_INT >= 28) {
+                                info.longVersionCode
+                            } else {
+                                info.versionCode.toLong()
+                            }
+                            result.success(
+                                mapOf(
+                                    "versionName" to (info.versionName ?: ""),
+                                    "versionCode" to code,
+                                )
+                            )
+                        } catch (e: Exception) {
+                            result.error("GET_APP_VERSION_FAILED", e.message, null)
+                        }
+                    }
+
                     "openAccessibilitySettings" -> {
                         startActivity(
                             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)

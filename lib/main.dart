@@ -7,6 +7,7 @@ import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'app.dart';
 import 'overlay/overlay_app.dart';
 import 'services/calendar_reminder_service.dart';
+import 'services/guardrail_service.dart';
 import 'services/hermes_evolution_service.dart';
 import 'services/papyjarvis_service.dart';
 import 'services/native_bridge_service.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
   await executor.init();
 
   await HermesEvolutionService.instance.init();
+  await GuardrailService.instance.init();
   await CalendarReminderService.instance.init();
   await TodoService.instance.init();
 

@@ -20,6 +20,8 @@ import '../../widgets/glass_widgets.dart';
 import '../../widgets/papyjarvis_hud_widget.dart';
 import '../../widgets/liquid_glass_mode_switcher.dart';
 import '../../widgets/status_chip.dart';
+import '../memory/memory_studio_screen.dart';
+import '../routines/routine_builder_screen.dart';
 import '../sessions/session_detail_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -425,6 +427,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   context: context,
                   barrierColor: Colors.black.withValues(alpha: 0.65),
                   builder: (_) => const BrainDumpDialog(),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.alt_route_rounded),
+              title: const Text('Routine Builder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: const Text(
+                'Build routines & share skill packs',
+                style: TextStyle(fontSize: 11),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const RoutineBuilderScreen(),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.psychology_outlined),
+              title: const Text('Memory Studio', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: const Text(
+                'SOUL.md, USER.md, AGENT.md & facts',
+                style: TextStyle(fontSize: 11),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const MemoryStudioScreen(),
+                  ),
                 );
               },
             ),

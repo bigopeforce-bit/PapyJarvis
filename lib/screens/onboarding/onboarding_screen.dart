@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../services/personality_service.dart';
 import '../../services/screen_automation_service.dart';
 import '../../services/settings_service.dart';
 import '../../theme/app_theme.dart';
+import '../health/health_check_screen.dart';
 
 /// Multi-page first-run guide: welcome, accessibility setup, AI provider
 /// setup and runtime permissions.
@@ -26,6 +28,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   int _page = 0;
   bool _serviceEnabled = false;
   String _provider = 'deepseek';
+  PersonalityArchetype _archetype = PersonalityArchetype.papyjarvis;
 
   @override
   void initState() {
@@ -34,6 +37,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _provider = _settings.provider;
     _apiKeyController.text = _settings.apiKey;
     _refreshServiceState();
+    _loadPersonality();
+  }
+
+  Future<void> _loadPersonality() async {
+    await PersonalityService.instance.init();
+    if (mounted) {
+      setState(() => _archetype = PersonalityService.instance.archetype);
+    }
   }
 
   @override
@@ -55,7 +66,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   void _next() {
-    if (_page < 3) {
+    if (_page < 4) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
@@ -82,7 +93,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: Row(
                 children: [
                   ...List.generate(
-                    4,
+                    5,
                     (i) => Expanded(
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
@@ -111,6 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   _accessibilityPage(theme),
                   _aiPage(theme),
                   _permissionsPage(theme),
+                  _guardrailsPage(theme),
                 ],
               ),
             ),
@@ -129,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   const Spacer(),
                   FilledButton(
                     onPressed: _next,
-                    child: Text(_page == 3 ? 'Get Started' : 'Continue'),
+                    child: Text(_page == 4 ? 'Get Started' : 'Continue'),
                   ),
                 ],
               ),
@@ -431,6 +443,105 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           subtitle: 'Control the agent while using other apps',
           onTap: () async {
             await FlutterOverlayWindow.requestPermission();
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _guardrailsPage(ThemeData theme) {
+    String labelFor(PersonalityArchetype archetype) {
+      switch (archetype) {
+        case PersonalityArchetype.papyjarvis:
+          return 'PapyJarvis (Butler)';
+        case PersonalityArchetype.mentor:
+          return 'Mentor (Papy)';
+        case PersonalityArchetype.companion:
+          return 'Friend';
+        case PersonalityArchetype.cyberpunk:
+          return 'Cyberpunk';
+        case PersonalityArchetype.executive:
+          return 'Executive';
+      }
+    }
+
+    return _pageShell(
+      theme,
+      icon: Icons.shield_outlined,
+      title: 'Safety, personality & offline',
+      subtitle: 'Choose how PapyJarvis sounds and behaves. '
+          'You can change all of this later in Settings.',
+      children: [
+        Text(
+          'Personality',
+          style: theme.textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final archetype in PersonalityArchetype.values)
+              ChoiceChip(
+                label: Text(labelFor(archetype)),
+                selected: _archetype == archetype,
+                onSelected: (_) async {
+                  setState(() => _archetype = archetype);
+                  await PersonalityService.instance.setArchetype(archetype);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.shield_outlined),
+          title: const Text('Confirm risky actions'),
+          subtitle: const Text(
+            'Ask before PapyJarvis sends, pays, calls or deletes anything. Per-app exceptions live in Settings → Guardrails & Audit Log.',
+          ),
+          value: _settings.confirmRiskyActions,
+          onChanged: (v) async {
+            await _settings.setConfirmRiskyActions(v);
+            if (mounted) setState(() {});
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.wifi_off_rounded),
+          title: const Text('Offline fallback commands'),
+          subtitle: const Text(
+            'Volume, brightness, torch, time, calculator and to-dos keep working with no network and no AI call.',
+          ),
+          value: _settings.offlineFallbackEnabled,
+          onChanged: (v) async {
+            await _settings.setOfflineFallbackEnabled(v);
+            if (mounted) setState(() {});
+          },
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.system_update_rounded),
+          title: const Text('Check for updates automatically'),
+          subtitle: const Text(
+            'Quietly check GitHub Releases for a newer PapyJarvis build.',
+          ),
+          value: _settings.autoCheckUpdates,
+          onChanged: (v) async {
+            await _settings.setAutoCheckUpdates(v);
+            if (mounted) setState(() {});
+          },
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.health_and_safety_outlined),
+          label: const Text('Run a health check now'),
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const HealthCheckScreen(),
+              ),
+            );
           },
         ),
       ],

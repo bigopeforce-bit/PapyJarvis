@@ -430,6 +430,21 @@ PapyJarvis provides a dedicated **Permissions Hub** in **Settings > App Permissi
 
 ---
 
+## 🧰 PapyJarvis Toolkit
+
+Everything below lives in **Settings → PapyJarvis Toolkit** (routines and memory are also in the home drawer):
+
+- **Routine Builder** — visually create/edit routines (volume, brightness, torch + trigger phrases), run them on demand, and swap portable **skill packs** with other PapyJarvis users: export copies a JSON pack to the clipboard, import merges a pasted pack back in.
+- **Memory Studio** — view and edit `SOUL.md`, `USER.md` and `AGENT.md`, add/edit/delete learned facts one by one, re-run Hermes evolution, or wipe all PapyJarvis memory.
+- **Health Check** — one screen that re-audits microphone, accessibility, overlay, notification access, battery exemption and more (reusing the Permissions Hub), checks AI-provider configuration, and carries one-tap fix buttons plus toggles for guardrails, offline mode and update checks.
+- **Guardrails & Audit Log** — per-app policies for high-risk actions (ask every time by default; optionally always-allow or always-block an app/package). Every guarded decision is written to a local audit log you can review and clear.
+- **App Updates** — compares the installed build (read from Android itself) with the latest GitHub Release and offers the release APK. Quick Settings tile ("PapyJarvis", add it from the shade's edit screen) and a home-screen widget also summon PapyJarvis in one tap.
+- **Offline fallback** — volume, brightness, torch, time/date, battery level, arithmetic and to-dos are handled entirely on-device with no network or LLM call; compound requests still go to the multi-task decoupler.
+- **Mentor personality** — alongside the classic butler PapyJarvis, Friend, Cyberpunk and Executive styles, the new **Mentor** archetype is a warm, patient "Papy" guide. Pick it in Settings (or on the extended first-run wizard page, which also covers guardrails/offline/update toggles).
+- **CI** — `.github/workflows/build-apk.yml` runs `flutter analyze`, `flutter test` and a release-APK build on every push/PR to `master`.
+
+---
+
 ## 🛠️ Build & Installation Instructions
 
 ### Prerequisites
@@ -451,7 +466,7 @@ flutter pub get
 ### 3. Verify Static Analysis & Tests
 ```bash
 flutter analyze
-flutter test test/papyjarvis_features_test.dart
+flutter test test/papyjarvis_features_test.dart test/papyjarvis_toolkit_test.dart
 ```
 
 ### 4. Build Release APK

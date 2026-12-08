@@ -184,6 +184,27 @@ class ConversationalMemoryService extends ChangeNotifier {
     return newFact;
   }
 
+  /// Edits an existing fact in place (used by the Memory Studio editor).
+  /// Keeps the original id and creation date so ordering stays stable.
+  Future<void> updateFact(String id, String newFact, {String? category}) async {
+    await init();
+    final clean = newFact.trim();
+    if (clean.isEmpty) return;
+    final index = _facts.indexWhere((f) => f.id == id);
+    if (index < 0) return;
+    final old = _facts[index];
+    _facts[index] = MemoryFact(
+      id: old.id,
+      fact: clean,
+      category: category ?? old.category,
+      createdAt: old.createdAt,
+    );
+    await _persistFacts();
+    try {
+      HermesEvolutionService.instance.evolveContext().catchError((_) {});
+    } catch (_) {}
+  }
+
   /// Removes an individual fact from memory.
   Future<void> deleteFact(String id) async {
     await init();
