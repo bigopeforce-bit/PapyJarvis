@@ -367,7 +367,7 @@ class ProactiveAgentService extends ChangeNotifier {
   Future<List<String>> planMultiStepGoal(String highLevelGoal) async {
     final prompt = '''
 You are an autonomous Chief of Staff AI.
-Break down this high-level user goal into 3 to 5 clear, sequential, actionable steps:
+Break down this high-level user goal into clear, sequential, actionable steps:
 "$highLevelGoal"
 
 Output ONLY a JSON array of strings:

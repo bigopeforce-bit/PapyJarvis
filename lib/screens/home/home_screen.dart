@@ -583,7 +583,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _activeTaskBar(ThemeData theme) {
-    final maxSteps = SettingsService.instance.maxSteps;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: GlassCard(
@@ -591,25 +590,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
         child: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 32,
               height: 32,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CircularProgressIndicator(
-                    strokeWidth: 2.8,
-                    value: maxSteps == 0 ? null : _executor.step / maxSteps,
-                  ),
-                  Text(
-                    '${_executor.step}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2.8),
             ),
             const SizedBox(width: 12),
             Expanded(

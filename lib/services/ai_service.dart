@@ -838,7 +838,6 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
     final body = jsonEncode({
       'model': settings.model,
       'messages': messages,
-      'max_tokens': settings.maxTokens,
       'temperature': settings.temperature,
       'stream': true,
     });
@@ -1296,7 +1295,6 @@ The user is viewing an article or screen on their device and requested an execut
     final body = jsonEncode({
       'model': settings.model,
       'messages': messages,
-      'max_tokens': settings.maxTokens,
       'temperature': settings.temperature,
       'stream': false,
     });

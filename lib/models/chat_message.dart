@@ -13,9 +13,6 @@ class ChatMessage {
   String text;
   final DateTime time;
 
-  /// Step number (1-based) when this message belongs to the agent loop.
-  final int? step;
-
   /// Render with a Markdown body (used for agent reasoning summaries).
   final bool markdown;
 
@@ -24,7 +21,6 @@ class ChatMessage {
     required this.role,
     required this.text,
     DateTime? time,
-    this.step,
     this.markdown = false,
   })  : id = id ?? _uuid.v4(),
         time = time ?? DateTime.now();
@@ -32,8 +28,8 @@ class ChatMessage {
   factory ChatMessage.user(String text) =>
       ChatMessage(role: ChatRole.user, text: text);
 
-  factory ChatMessage.agent(String text, {int? step}) =>
-      ChatMessage(role: ChatRole.agent, text: text, step: step, markdown: true);
+  factory ChatMessage.agent(String text) =>
+      ChatMessage(role: ChatRole.agent, text: text, markdown: true);
 
   factory ChatMessage.system(String text) =>
       ChatMessage(role: ChatRole.system, text: text);
@@ -46,7 +42,6 @@ class ChatMessage {
         'role': role.name,
         'text': text,
         'time': time.toIso8601String(),
-        'step': step,
         'markdown': markdown,
       };
 
@@ -58,7 +53,6 @@ class ChatMessage {
         ),
         text: json['text']?.toString() ?? '',
         time: DateTime.tryParse(json['time']?.toString() ?? ''),
-        step: json['step'] is int ? json['step'] as int : null,
         markdown: json['markdown'] == true,
       );
 }

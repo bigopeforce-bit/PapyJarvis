@@ -26,15 +26,13 @@ enum ExecutorState { idle, running, paused }
 /// 1. Verifies the accessibility service is enabled.
 /// 2. Tries skill-memory replay (macro) before spending LLM tokens.
 /// 3. Otherwise loops: dump screen -> ask LLM for one JSON action ->
-///    execute -> repeat, with step caps, repeat-action detection and a
+///    execute -> repeat, with repeat-action detection and a
 ///    [RecoveryEngine] for stuck states.
 class TaskExecutor extends ChangeNotifier {
   TaskExecutor._();
   static final TaskExecutor instance = TaskExecutor._();
 
   static const _historyKey = 'task_history_v1';
-  static const _maxHistoryEntries = 50;
-  static const _maxHistoryTurns = 6;
 
   final ScreenAutomationService _automation = ScreenAutomationService.instance;
   final AiService _ai = AiService.instance;
@@ -47,7 +45,6 @@ class TaskExecutor extends ChangeNotifier {
 
   ExecutorState state = ExecutorState.idle;
   String? currentGoal;
-  int step = 0;
 
   bool _cancelRequested = false;
   bool _usedSkillReplay = false;
@@ -86,10 +83,9 @@ class TaskExecutor extends ChangeNotifier {
 
   Future<void> _persistHistory() async {
     final prefs = await SharedPreferences.getInstance();
-    final trimmed = historyEntries.take(_maxHistoryEntries).toList();
     await prefs.setString(
       _historyKey,
-      jsonEncode(trimmed.map((e) => e.toJson()).toList()),
+      jsonEncode(historyEntries.map((e) => e.toJson()).toList()),
     );
   }
 
@@ -111,10 +107,7 @@ class TaskExecutor extends ChangeNotifier {
 
   void _log(ChatMessage message) {
     logs.add(message);
-    if (logs.length > 200) logs.removeAt(0);
-    _runLogLines.add(
-      '[${message.role.name}${message.step != null ? ' #${message.step}' : ''}] ${message.text}',
-    );
+    _runLogLines.add('[${message.role.name}] ${message.text}');
     notifyListeners();
     _broadcastOverlay();
   }
@@ -126,20 +119,13 @@ class TaskExecutor extends ChangeNotifier {
       if (!await FlutterOverlayWindow.isActive()) return;
       final recent = logs
           .where((m) => m.role != ChatRole.system)
-          .toList()
-          .reversed
-          .take(20)
-          .toList()
-          .reversed
-          .map((m) => {'role': m.role.name, 'text': m.text, 'step': m.step})
+          .map((m) => {'role': m.role.name, 'text': m.text})
           .toList();
       await FlutterOverlayWindow.shareData(
         jsonEncode({
           'type': 'state',
           'goal': currentGoal,
           'state': state.name,
-          'step': step,
-          'maxSteps': SettingsService.instance.maxSteps,
           'messages': recent,
         }),
       );
@@ -189,9 +175,7 @@ class TaskExecutor extends ChangeNotifier {
   // Chat mode (plain conversation, no device control)
   // ------------------------------------------------------------------
 
-  /// Chat context is capped so long conversations stay within the
-  /// model context window.
-  static const _maxChatTurns = 20;
+  /// Chat context is kept in full — no turn cap.
 
   bool _chatBusy = false;
 
@@ -244,9 +228,6 @@ class TaskExecutor extends ChangeNotifier {
         _chatHistory.add({'role': 'user', 'content': message});
         _chatHistory.add({'role': 'assistant', 'content': reply});
       }
-      while (_chatHistory.length > _maxChatTurns * 2) {
-        _chatHistory.removeRange(0, 2);
-      }
     } on AiException catch (e) {
       if (fullResponseBuffer.isEmpty) {
         logs.remove(agentMsg);
@@ -279,7 +260,6 @@ class TaskExecutor extends ChangeNotifier {
 
     state = ExecutorState.running;
     currentGoal = goal;
-    step = 0;
     _cancelRequested = false;
     _usedSkillReplay = false;
     _executedSteps.clear();
@@ -311,8 +291,7 @@ class TaskExecutor extends ChangeNotifier {
           _usedSkillReplay = true;
           _log(
             ChatMessage.system(
-              'Found memorized skill for this goal (${skill.steps.length} '
-              'steps, used ${skill.successCount}x). Replaying…',
+              'Found memorized skill for this goal (used ${skill.successCount}x). Replaying…',
             ),
           );
           final ok = await _replaySkill(skill);
@@ -346,9 +325,8 @@ class TaskExecutor extends ChangeNotifier {
 
   Future<TaskStatus> _aiLoop(String goal, SettingsService settings) async {
     final history = <Map<String, String>>[];
-    var parseFailures = 0;
 
-    while (step < settings.maxSteps) {
+    while (true) {
       if (_cancelRequested) {
         _log(ChatMessage.system('Task cancelled by user.'));
         return TaskStatus.cancelled;
@@ -358,7 +336,6 @@ class TaskExecutor extends ChangeNotifier {
         if (_cancelRequested) return TaskStatus.cancelled;
       }
 
-      step++;
       notifyListeners();
 
       // --- Observe ---
@@ -378,10 +355,7 @@ class TaskExecutor extends ChangeNotifier {
 
       final fullDump = _automation.formatNodes(nodes);
       _recovery.recordScreen(fullDump);
-      final description = _automation.getCompressedScreenDescription(
-        nodes,
-        goal,
-      );
+      final description = fullDump;
 
       // --- Think ---
       String raw;
@@ -396,30 +370,25 @@ class TaskExecutor extends ChangeNotifier {
         return TaskStatus.failed;
       }
 
-      debugPrint('[TaskExecutor] Model raw output step $step: "$raw"');
+      debugPrint('[TaskExecutor] Model raw output: "$raw"');
 
       final decision = TaskStep.tryParse(raw);
       if (decision == null) {
-        parseFailures++;
         final preview = raw.trim().length > 80 ? '${raw.trim().substring(0, 80)}…' : raw.trim();
         _log(
           ChatMessage.error(
-            'Could not parse AI output as an action JSON (attempt $parseFailures): "$preview"',
+            'Could not parse AI output as an action JSON: "$preview"',
           ),
         );
-        if (parseFailures >= 3) {
-          _log(ChatMessage.error('Giving up: AI kept replying non-JSON.'));
-          return TaskStatus.failed;
-        }
         _pushTurn(
           history,
           raw,
           'Your last reply was not valid JSON. Reply with ONLY the single JSON action object: '
           '{"action": "<action>", "params": {...}, "reasoning": "<explanation>", "is_complete": false}',
         );
+        await Future.delayed(Duration(milliseconds: settings.stepDelayMs));
         continue;
       }
-      parseFailures = 0;
 
       // --- Act ---
       _log(
@@ -428,7 +397,6 @@ class TaskExecutor extends ChangeNotifier {
               ? '**${decision.action}** ${_briefParams(decision)}'
               : '**${decision.action}** ${_briefParams(decision)}\n\n'
                     '${decision.reasoning}',
-          step: step,
         ),
       );
 
@@ -459,14 +427,6 @@ class TaskExecutor extends ChangeNotifier {
       await Future.delayed(Duration(milliseconds: settings.stepDelayMs));
       _broadcastOverlay();
     }
-
-    _log(
-      ChatMessage.error(
-        'Reached the maximum of ${settings.maxSteps} steps without '
-        'completing the goal.',
-      ),
-    );
-    return TaskStatus.failed;
   }
   // ------------------------------------------------------------------
   // Action dispatch
@@ -546,9 +506,6 @@ class TaskExecutor extends ChangeNotifier {
   ) {
     history.add({'role': 'assistant', 'content': assistant});
     history.add({'role': 'user', 'content': userNote});
-    while (history.length > _maxHistoryTurns * 2) {
-      history.removeRange(0, 2);
-    }
   }
 
   // ------------------------------------------------------------------
@@ -562,14 +519,12 @@ class TaskExecutor extends ChangeNotifier {
         await Future.delayed(const Duration(milliseconds: 300));
         if (_cancelRequested) return false;
       }
-      step++;
       final nodes = await _automation.dumpScreen().catchError(
         (_) => <ScreenNode>[],
       );
       _log(
         ChatMessage.agent(
-          '**${s.action}** ${_briefParams(s)}\n\n(replaying memorized step)',
-          step: step,
+          '**${s.action}** ${_briefParams(s)}\n\n(replaying memorized action)',
         ),
       );
       final ok = await _performAction(s, nodes);
@@ -594,7 +549,7 @@ class TaskExecutor extends ChangeNotifier {
     await _skills.saveOrUpdate(goal, List.of(_executedSteps));
     _log(
       ChatMessage.system(
-        'Memorized ${_executedSteps.length} steps for this goal.',
+        'Memorized the action sequence for this goal.',
       ),
     );
   }
@@ -611,21 +566,17 @@ class TaskExecutor extends ChangeNotifier {
     final entry = TaskHistoryEntry(
       goal: goal,
       status: status,
-      steps: step,
       startedAt: _startedAt ?? DateTime.now(),
       finishedAt: DateTime.now(),
       logs: List.of(_runLogLines),
     );
     historyEntries.insert(0, entry);
-    if (historyEntries.length > _maxHistoryEntries) {
-      historyEntries.removeRange(_maxHistoryEntries, historyEntries.length);
-    }
     await _persistHistory();
 
     final summary = switch (status) {
-      TaskStatus.success => 'Task completed in $step step(s).',
-      TaskStatus.cancelled => 'Task cancelled after $step step(s).',
-      TaskStatus.failed => 'Task failed after $step step(s).',
+      TaskStatus.success => 'Task completed.',
+      TaskStatus.cancelled => 'Task cancelled.',
+      TaskStatus.failed => 'Task failed.',
     };
     _log(ChatMessage.system(summary));
 

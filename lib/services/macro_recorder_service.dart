@@ -175,9 +175,8 @@ class MacroRecorderService extends ChangeNotifier {
 
 ### Macro: ${skill.goal}
 - Created: ${DateTime.now().toIso8601String().split('T').first}
-- Step Count: ${skill.steps.length}
 - Replayable Actions:
-${skill.steps.asMap().entries.map((entry) => '  ${entry.key + 1}. ${entry.value.action} ${entry.value.params}').join('\n')}
+${skill.steps.map((s) => '  - ${s.action} ${s.params}').join('\n')}
 ''';
 
       String updated;

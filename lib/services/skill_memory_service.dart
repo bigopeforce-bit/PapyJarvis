@@ -16,7 +16,6 @@ class SkillMemoryService {
 
   static const _storageKey = 'skill_memory_v1';
   static const _matchThreshold = 0.75;
-  static const _maxSkills = 100;
 
   List<Skill>? _cache;
 
@@ -103,9 +102,6 @@ class SkillMemoryService {
 
     final skill = Skill(goal: goal, steps: cleaned);
     skills.insert(0, skill);
-    if (skills.length > _maxSkills) {
-      skills.removeRange(_maxSkills, skills.length);
-    }
     await _persist();
     return skill;
   }

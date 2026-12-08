@@ -10,7 +10,6 @@ class TaskHistoryEntry {
   final String id;
   final String goal;
   final TaskStatus status;
-  final int steps;
   final DateTime startedAt;
   final DateTime? finishedAt;
   final List<String> logs;
@@ -19,7 +18,6 @@ class TaskHistoryEntry {
     String? id,
     required this.goal,
     required this.status,
-    required this.steps,
     required this.startedAt,
     this.finishedAt,
     this.logs = const [],
@@ -31,7 +29,6 @@ class TaskHistoryEntry {
         'id': id,
         'goal': goal,
         'status': status.name,
-        'steps': steps,
         'startedAt': startedAt.toIso8601String(),
         'finishedAt': finishedAt?.toIso8601String(),
         'logs': logs,
@@ -45,9 +42,6 @@ class TaskHistoryEntry {
           (s) => s.name == json['status'],
           orElse: () => TaskStatus.failed,
         ),
-        steps: json['steps'] is int
-            ? json['steps'] as int
-            : int.tryParse('${json['steps']}') ?? 0,
         startedAt:
             DateTime.tryParse(json['startedAt']?.toString() ?? '') ??
                 DateTime.fromMillisecondsSinceEpoch(0),

@@ -36,6 +36,10 @@ class SettingsService extends ChangeNotifier {
     if (_prefs?.getBool('ai_use_system_prompt') != true) {
       await _prefs?.setBool('ai_use_system_prompt', true);
     }
+    // Step/token limits were removed: clear legacy values so they can
+    // never resurface as caps.
+    await _prefs?.remove('agent_max_steps');
+    await _prefs?.remove('ai_max_tokens');
   }
 
   // ------------------------------------------------------------------
@@ -113,14 +117,6 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Defaults to 2048 so reasoning models (which burn completion tokens on
-  /// hidden thinking before answering) still have budget left for the reply.
-  int get maxTokens => _prefs?.getInt('ai_max_tokens') ?? 2048;
-  Future<void> setMaxTokens(int value) async {
-    await _prefs?.setInt('ai_max_tokens', value.clamp(128, 16384));
-    notifyListeners();
-  }
-
   double get temperature => _prefs?.getDouble('ai_temperature') ?? 0.2;
   Future<void> setTemperature(double value) async {
     await _prefs?.setDouble('ai_temperature', value.clamp(0.0, 2.0));
@@ -136,12 +132,6 @@ class SettingsService extends ChangeNotifier {
   // ------------------------------------------------------------------
   // Agent loop
   // ------------------------------------------------------------------
-
-  int get maxSteps => _prefs?.getInt('agent_max_steps') ?? 15;
-  Future<void> setMaxSteps(int value) async {
-    await _prefs?.setInt('agent_max_steps', value.clamp(3, 40));
-    notifyListeners();
-  }
 
   /// Delay between loop iterations, lets the UI settle after each action.
   int get stepDelayMs => _prefs?.getInt('agent_step_delay_ms') ?? 1200;

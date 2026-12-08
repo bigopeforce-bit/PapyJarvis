@@ -60,9 +60,7 @@ class ChatBubble extends StatelessWidget {
               ? Colors.white.withValues(alpha: 0.15)
               : Colors.black.withValues(alpha: 0.08),
           textColor: theme.colorScheme.onSurface,
-          header: message.step != null
-              ? _stepChip(context, 'Step ${message.step}')
-              : null,
+          header: null,
           child: message.text.isEmpty
               ? Row(
                   mainAxisSize: MainAxisSize.min,

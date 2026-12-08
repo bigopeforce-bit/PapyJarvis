@@ -1186,8 +1186,7 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
         break;
       case PapyJarvisPhase.executing:
         color = const Color(0xFFFF9100);
-        final step = _papyjarvis.currentStep;
-        label = step > 0 ? 'AUTOMATION STEP #$step' : 'TASK IN PROGRESS';
+        label = 'TASK IN PROGRESS';
         icon = Icons.bolt_rounded;
         break;
       default:

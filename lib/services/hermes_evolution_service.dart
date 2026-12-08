@@ -254,9 +254,6 @@ ${protocolLines.toString().trim()}
 
     final logEntry = 'Evolved context: ${memory.facts.length} facts & ${workflows.length} protocols synthesized at ${_lastEvolvedAt!.toLocal().toString().split('.').first}';
     _evolutionLog.insert(0, logEntry);
-    if (_evolutionLog.length > 20) {
-      _evolutionLog.removeRange(20, _evolutionLog.length);
-    }
 
     await _persist();
   }

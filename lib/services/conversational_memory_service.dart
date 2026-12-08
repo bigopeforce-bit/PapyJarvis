@@ -46,7 +46,6 @@ class ConversationalMemoryService extends ChangeNotifier {
 
   static const _factsKey = 'papyjarvis_memory_facts_v1';
   static const _historyKey = 'papyjarvis_memory_history_v1';
-  static const _maxHistoryMessages = 20;
 
   final List<MemoryFact> _facts = [];
   final List<Map<String, String>> _persistedHistory = [];
@@ -123,12 +122,6 @@ class ConversationalMemoryService extends ChangeNotifier {
     await init();
     _persistedHistory.add({'role': 'user', 'content': userText.trim()});
     _persistedHistory.add({'role': 'assistant', 'content': assistantText.trim()});
-    if (_persistedHistory.length > _maxHistoryMessages) {
-      _persistedHistory.removeRange(
-        0,
-        _persistedHistory.length - _maxHistoryMessages,
-      );
-    }
     await _persistHistory();
 
     // Check if user explicitly asked to remember something
@@ -241,7 +234,7 @@ class ConversationalMemoryService extends ChangeNotifier {
   String buildMemoryContext() {
     if (_facts.isEmpty) return '';
     final buffer = StringBuffer('USER MEMORY & PREFERENCES:\n');
-    for (final f in _facts.take(12)) {
+    for (final f in _facts) {
       buffer.writeln('- ${f.fact}');
     }
     return buffer.toString().trim();

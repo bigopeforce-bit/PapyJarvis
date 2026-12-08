@@ -104,8 +104,6 @@ class PapyJarvisService extends ChangeNotifier {
   String? _currentTaskGoal;
   String? get currentTaskGoal => _currentTaskGoal;
 
-  int _currentStep = 0;
-  int get currentStep => _currentStep;
 
   double _soundLevel = 0.0;
   double get soundLevel => _soundLevel;
@@ -216,9 +214,7 @@ class PapyJarvisService extends ChangeNotifier {
 
     _executor.addListener(() {
       if (_phase == PapyJarvisPhase.executing) {
-        _currentStep = _executor.step;
         if (!_executor.isBusy) {
-          _currentStep = 0;
           _currentTaskGoal = null;
           _phase =
               _voice.isSpeaking.value ? PapyJarvisPhase.speaking : PapyJarvisPhase.idle;
@@ -1915,7 +1911,6 @@ Mastering the boundless road.
       // Record in conversational history and memory
       _dialogHistory.add({'role': 'user', 'content': trimmed});
       _dialogHistory.add({'role': 'assistant', 'content': answer});
-      if (_dialogHistory.length > 10) _dialogHistory.removeRange(0, 2);
       unawaited(ConversationalMemoryService.instance.recordTurn(trimmed, answer));
 
       // Immediate hands-free follow-up continuous listening
@@ -2255,9 +2250,6 @@ Mastering the boundless road.
     // Save short-term dialog context
     _dialogHistory.add({'role': 'user', 'content': trimmed});
     _dialogHistory.add({'role': 'assistant', 'content': intent.spoken});
-    if (_dialogHistory.length > 10) {
-      _dialogHistory.removeRange(0, 2);
-    }
 
     switch (intent.type) {
       case PapyJarvisIntentType.news:

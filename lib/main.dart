@@ -51,7 +51,7 @@ void _wireTelegram(TaskExecutor executor, SettingsService settings) {
     final lower = text.toLowerCase();
     if (lower == '/status') {
       final running = executor.isBusy
-          ? 'Running "${executor.currentGoal}" (step ${executor.step})'
+          ? 'Running "${executor.currentGoal}"'
           : 'Idle';
       final serviceOn =
           await ScreenAutomationService.instance.isServiceEnabled();

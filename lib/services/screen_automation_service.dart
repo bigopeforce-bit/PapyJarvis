@@ -173,14 +173,10 @@ class ScreenAutomationService {
   // LLM-oriented formatting
   // ------------------------------------------------------------------
 
-  static const int _maxLabelLength = 60;
-  static const int _maxNodesInDump = 150;
-
-  static String _truncate(String value, [int max = _maxLabelLength]) {
-    final clean = value.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (clean.length <= max) return clean;
-    return '${clean.substring(0, max - 1)}…';
-  }
+  /// Collapses whitespace in a label. Labels are passed to the model in
+  /// full — no length truncation.
+  static String _cleanLabel(String value) =>
+      value.replaceAll(RegExp(r'\s+'), ' ').trim();
 
   /// Compacts a raw node list into a text dump for the LLM.
   ///
@@ -189,17 +185,14 @@ class ScreenAutomationService {
   ///
   /// Nodes without any label are kept only when they are interactive
   /// (so the model can still target them by coordinates).
-  String formatNodes(List<ScreenNode> nodes, {int maxNodes = _maxNodesInDump}) {
-    final kept = nodes
-        .where((n) => n.hasLabel || n.isInteractive)
-        .take(maxNodes)
-        .toList();
+  String formatNodes(List<ScreenNode> nodes) {
+    final kept = nodes.where((n) => n.hasLabel || n.isInteractive).toList();
     if (kept.isEmpty) return '(screen is empty or not readable)';
 
     final buffer = StringBuffer();
     for (final n in kept) {
       buffer.write('#${n.index} ');
-      if (n.hasLabel) buffer.write('"${_truncate(n.label)}" ');
+      if (n.hasLabel) buffer.write('"${_cleanLabel(n.label)}" ');
       buffer.write('[${n.shortClass}] ');
       buffer.write('@(${n.centerX},${n.centerY})');
       final flags = <String>[
@@ -215,51 +208,6 @@ class ScreenAutomationService {
     return buffer.toString().trimRight();
   }
 
-  /// Focused variant of [formatNodes]: scores each node by how relevant its
-  /// label is to the user's [goal] and keeps the most relevant ones plus all
-  /// editable/scrollable nodes, dramatically reducing token usage on busy
-  /// screens. Falls back to the plain dump when nothing matches.
-  String getCompressedScreenDescription(
-    List<ScreenNode> nodes,
-    String goal, {
-    int maxNodes = 60,
-  }) {
-    if (nodes.length <= maxNodes) return formatNodes(nodes, maxNodes: maxNodes);
-
-    final goalTokens = _tokenizeGoal(goal);
-
-    int score(ScreenNode n) {
-      var s = 0;
-      final label = n.label.toLowerCase();
-      for (final t in goalTokens) {
-        if (t.isEmpty) continue;
-        if (label == t) {
-          s += 8;
-        } else if (label.contains(t)) {
-          s += 3;
-        }
-      }
-      if (n.isEditable) s += 4;
-      if (n.isScrollable) s += 2;
-      if (n.isClickable) s += 1;
-      return s;
-    }
-
-    final ranked = nodes.where((n) => n.hasLabel || n.isInteractive).toList()
-      ..sort((a, b) => score(b).compareTo(score(a)));
-
-    final top = ranked.take(maxNodes).toList()
-      ..sort((a, b) => a.index.compareTo(b.index));
-
-    return formatNodes(top, maxNodes: maxNodes);
-  }
-
-  /// Cheap tokenizer shared with the relevance scorer above.
-  static Set<String> _tokenizeGoal(String text) => text
-      .toLowerCase()
-      .split(RegExp(r'[^a-z0-9]+'))
-      .where((t) => t.length > 2)
-      .toSet();
 }
 
 /// Simple 2D size holder to avoid importing dart:ui into services.

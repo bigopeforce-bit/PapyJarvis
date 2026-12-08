@@ -441,6 +441,7 @@ Everything below lives in **Settings → PapyJarvis Toolkit** (routines and memo
 - **App Updates** — compares the installed build (read from Android itself) with the latest GitHub Release and offers the release APK. Quick Settings tile ("PapyJarvis", add it from the shade's edit screen) and a home-screen widget also summon PapyJarvis in one tap.
 - **Offline fallback** — volume, brightness, torch, time/date, battery level, arithmetic and to-dos are handled entirely on-device with no network or LLM call; compound requests still go to the multi-task decoupler.
 - **Mentor personality** — alongside the classic butler PapyJarvis, Friend, Cyberpunk and Executive styles, the new **Mentor** archetype is a warm, patient "Papy" guide. Pick it in Settings (or on the extended first-run wizard page, which also covers guardrails/offline/update toggles).
+- **No quotas** — there is no task step limit or step counter anywhere (executor, HUD, home bar, history and Telegram status), and the response-token cap, parse-retry give-up, history/memory/audit caps and screen-dump caps are gone too. Runs continue until the goal is done or you cancel; the recovery engine still only *suggests* a different approach when it detects a repeated action.
 - **CI** — `.github/workflows/build-apk.yml` runs `flutter analyze`, `flutter test` and a release-APK build on every push/PR to `master`.
 
 ---

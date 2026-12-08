@@ -179,6 +179,6 @@ class TelegramService extends ChangeNotifier {
     final duration = entry.duration;
     final seconds = duration == null ? '' : ' in ${duration.inSeconds}s';
     return '$icon ${entry.goal}\n'
-        'Status: ${entry.status.name} • ${entry.steps} step(s)$seconds';
+        'Status: ${entry.status.name}$seconds';
   }
 }

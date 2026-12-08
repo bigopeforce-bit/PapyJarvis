@@ -122,7 +122,6 @@ class GuardrailService extends ChangeNotifier {
 
   static const _policiesKey = 'papyjarvis_guardrail_policies_v1';
   static const _auditKey = 'papyjarvis_audit_log_v1';
-  static const _maxAuditEntries = 200;
 
   final Map<String, AppGuardrailMode> _policies = {};
   final List<AuditEntry> _auditLog = [];
@@ -344,9 +343,6 @@ class GuardrailService extends ChangeNotifier {
       reason: assessment.reason,
     );
     _auditLog.insert(0, entry);
-    if (_auditLog.length > _maxAuditEntries) {
-      _auditLog.removeRange(_maxAuditEntries, _auditLog.length);
-    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
       _auditKey,

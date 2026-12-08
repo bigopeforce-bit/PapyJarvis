@@ -74,9 +74,6 @@ void main() {
       expect(settings.provider, 'openrouter');
       expect(settings.baseUrl, 'https://openrouter.ai/api/v1');
 
-      await settings.setMaxSteps(25);
-      expect(settings.maxSteps, 25);
-
       await settings.setThemeMode(ThemeMode.dark);
       expect(settings.themeMode, ThemeMode.dark);
     });

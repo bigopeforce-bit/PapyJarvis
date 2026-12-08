@@ -63,7 +63,7 @@ class AppUpdateService {
         return code == null ? name : '$name+$code';
       }
     } catch (_) {}
-    return '1.1.0+4';
+    return '1.1.0+5';
   }
 
   /// Fetches the latest GitHub release and compares it with the installed

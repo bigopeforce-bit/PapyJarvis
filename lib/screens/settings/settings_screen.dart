@@ -451,15 +451,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             displayValue: _settings.temperature.toStringAsFixed(1),
             onChanged: (v) => _settings.setTemperature(v),
           ),
-          GlassSliderRow(
-            label: 'Max Response Tokens',
-            value: _settings.maxTokens.toDouble(),
-            min: 256,
-            max: 4096,
-            divisions: 15,
-            displayValue: _settings.maxTokens.toString(),
-            onChanged: (v) => _settings.setMaxTokens(v.round()),
-          ),
         ],
       ),
     );
@@ -783,15 +774,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.all(18),
       child: Column(
         children: [
-          GlassSliderRow(
-            label: 'Maximum Task Steps',
-            value: _settings.maxSteps.toDouble(),
-            min: 3,
-            max: 40,
-            divisions: 37,
-            displayValue: '${_settings.maxSteps} steps',
-            onChanged: (v) => _settings.setMaxSteps(v.round()),
-          ),
           GlassSliderRow(
             label: 'Step Delay Buffer',
             value: _settings.stepDelayMs.toDouble(),

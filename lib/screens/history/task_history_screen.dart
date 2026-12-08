@@ -6,7 +6,7 @@ import '../../models/task_history_entry.dart';
 import '../../services/task_executor.dart';
 import '../../widgets/status_chip.dart';
 
-/// Detailed list of past tasks with status, step counts and full logs.
+/// Detailed list of past tasks with status and full logs.
 class TaskHistoryScreen extends StatefulWidget {
   const TaskHistoryScreen({super.key});
 
@@ -129,7 +129,7 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              '$date • ${entry.steps} step(s)'
+              '$date'
               '${duration != null ? ' • ${duration.inSeconds}s' : ''}',
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -143,7 +143,7 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
               child: TextButton.icon(
                 onPressed: () => SharePlus.instance.share(ShareParams(
                   text: 'Task: ${entry.goal}\n'
-                      'Status: ${entry.status.name} • ${entry.steps} steps\n\n'
+                      'Status: ${entry.status.name}\n\n'
                       '${entry.logs.join('\n')}',
                   subject: 'PapyJarvis task log',
                 )),

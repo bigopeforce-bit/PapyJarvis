@@ -37,7 +37,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     if (mounted) setState(() {});
   }
 
-  static final _logLineRe = RegExp(r'^\[(\w+)(?: #(\d+))?\] ([\s\S]*)$');
+  static final _logLineRe = RegExp(r'^\[(\w+)(?: #\d+)?\] ([\s\S]*)$');
 
   /// Reverses [TaskExecutor]'s run-log line format back into chat messages.
   List<ChatMessage> _parseLogs(List<String> logs) {
@@ -50,11 +50,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         (r) => r.name == match.group(1),
         orElse: () => ChatRole.system,
       );
-      final step = int.tryParse(match.group(2) ?? '');
       return ChatMessage(
         role: role,
-        text: match.group(3) ?? '',
-        step: step,
+        text: match.group(2) ?? '',
         markdown: role == ChatRole.agent,
       );
     }).toList();
