@@ -397,6 +397,13 @@ void main() {
       expect(PapyJarvisService.extractWakeCommand('Hey Papy'), '');
       expect(PapyJarvisService.extractWakeCommand('Hey Papy, what time is it'), 'what time is it');
       expect(PapyJarvisService.extractWakeCommand('Papy is coming over for lunch'), isNull);
+      // Gemini-style hands-free forms.
+      expect(
+        PapyJarvisService.extractWakeCommand('OK PapyJarvis, what time is it'),
+        'what time is it',
+      );
+      expect(PapyJarvisService.extractWakeCommand('PapyJarvis goodbye'), 'goodbye');
+      expect(PapyJarvisService.extractWakeCommand('Hey PapyJarvis'), '');
     });
 
     test('Recognizes stand-alone wake greetings', () {

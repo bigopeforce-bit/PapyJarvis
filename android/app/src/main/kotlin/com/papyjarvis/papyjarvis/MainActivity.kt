@@ -24,11 +24,13 @@ import android.os.Looper
 import android.os.Process
 import android.os.StatFs
 import android.provider.MediaStore
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Base64
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -52,6 +54,7 @@ class MainActivity : FlutterActivity() {
     private var recognitionIntent: Intent? = null
     private var isContinuousListening = false
     private var isRestartPending = false
+    private var consecutiveListenErrors = 0
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // Background Media / Music protection (avoids audio-focus theft that pauses YouTube / music players)
@@ -90,6 +93,20 @@ class MainActivity : FlutterActivity() {
 
     // Charging & Power Telemetry Receiver
     private var powerReceiver: android.content.BroadcastReceiver? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Assistant-style presentation: when PapyJarvis is summoned
+        // hands-free it can turn the screen on and appear over the
+        // lock screen instead of speaking to a dark, locked phone.
+        try {
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        } catch (_: Exception) {
+        }
+    }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -479,7 +496,7 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             android.util.Log.e("PAPYJARVIS_VOICE", "restartRunnable failed: ${e.message}")
             safeCancelAndDestroy()
-            scheduleRestart(150L)
+            scheduleRestart(1000L)
         }
     }
 
@@ -493,6 +510,7 @@ class MainActivity : FlutterActivity() {
     private val recognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             isRestartPending = false
+            consecutiveListenErrors = 0
             mainHandler.post {
                 speechChannel?.invokeMethod("onSpeechStatus", "listening")
             }
@@ -538,19 +556,26 @@ class MainActivity : FlutterActivity() {
             }
 
             // For all timeouts, silence, client hiccups, busy signals, audio glitches:
-            // Destroy and re-arm cleanly so listening never stops!
+            // Destroy and re-arm cleanly so listening never stops — but back
+            // off exponentially on repeated errors instead of hot-looping
+            // destroy/recreate (battery drain + ERROR_RECOGNIZER_BUSY storms).
+            // The counter resets on the next successful ready/results.
             safeCancelAndDestroy()
-            val delay = when (error) {
+            consecutiveListenErrors++
+            val exponent = minOf(consecutiveListenErrors - 1, 4)
+            val baseDelay = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 50L
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
-                SpeechRecognizer.ERROR_CLIENT -> 120L
-                else -> 250L
+                SpeechRecognizer.ERROR_CLIENT -> 250L
+                else -> 500L
             }
+            val delay = (baseDelay * (1L shl exponent)).coerceAtMost(5000L)
             scheduleRestart(delay)
         }
 
         override fun onResults(results: Bundle?) {
+            consecutiveListenErrors = 0
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             val best = matches?.firstOrNull { containsWakeWord(it) } ?: matches?.firstOrNull() ?: ""
             android.util.Log.i("PAPYJARVIS_VOICE", "onResults: best='$best', matches=$matches")
@@ -752,6 +777,46 @@ class MainActivity : FlutterActivity() {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                         result.success(true)
+                    }
+
+                    "startMicService" -> {
+                        try {
+                            startForegroundService(
+                                Intent(this@MainActivity, PapyJarvisMicService::class.java)
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("MIC_SERVICE_START_FAILED", e.message, null)
+                        }
+                    }
+
+                    "stopMicService" -> {
+                        try {
+                            stopService(
+                                Intent(this@MainActivity, PapyJarvisMicService::class.java)
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("MIC_SERVICE_STOP_FAILED", e.message, null)
+                        }
+                    }
+
+                    "wakeDevice" -> {
+                        try {
+                            val powerManager =
+                                getSystemService(Context.POWER_SERVICE) as? PowerManager
+                            @Suppress("DEPRECATION")
+                            val wakeLock = powerManager?.newWakeLock(
+                                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                                    PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                                "PapyJarvis::WakeWord",
+                            )
+                            wakeLock?.setReferenceCounted(false)
+                            wakeLock?.acquire(8000L)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("WAKE_DEVICE_FAILED", e.message, null)
+                        }
                     }
 
                     "openAppInfoSettings" -> {

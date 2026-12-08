@@ -103,6 +103,14 @@
                 android:resource="@xml/widget_papyjarvis_info" />
         </receiver>
 
+        <!-- Microphone foreground service: keeps hands-free wake-word
+             listening alive in the background / with the screen off while
+             always-on mode is armed (Android 12+ microphone rule). -->
+        <service
+            android:name=".PapyJarvisMicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <!-- PapyJarvis accessibility service: reads screen hierarchy and
              performs gestures (tap, swipe, scroll, type) on behalf of the user. -->
         <service

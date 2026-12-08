@@ -39,6 +39,30 @@ class ScreenAutomationService {
   Future<void> openAppInfoSettings() =>
       _channel.invokeMethod<void>('openAppInfoSettings');
 
+  /// Starts the microphone foreground service that keeps hands-free
+  /// wake-word listening alive in the background / with the screen off
+  /// (Android 12+ rule). Best-effort: failures are swallowed so voice
+  /// control in the foreground still works without it.
+  Future<void> startMicForegroundService() async {
+    try {
+      await _channel.invokeMethod<dynamic>('startMicService');
+    } catch (_) {}
+  }
+
+  Future<void> stopMicForegroundService() async {
+    try {
+      await _channel.invokeMethod<dynamic>('stopMicService');
+    } catch (_) {}
+  }
+
+  /// Turns the screen on (assistant-style) when the wake word is heard on
+  /// a dark/locked phone. Best-effort.
+  Future<void> wakeDevice() async {
+    try {
+      await _channel.invokeMethod<dynamic>('wakeDevice');
+    } catch (_) {}
+  }
+
   Future<Size> getScreenSize() async {
     final map = await _channel
         .invokeMapMethod<String, dynamic>('getScreenSize');

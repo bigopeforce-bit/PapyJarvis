@@ -23,6 +23,7 @@ class VoiceService {
   bool _speechReady = false;
   bool _ttsReady = false;
   bool _listening = false;
+  bool _wantsContinuousListening = false;
   Completer<void>? _speakCompleter;
 
   final ValueNotifier<bool> isSpeaking = ValueNotifier<bool>(false);
@@ -202,6 +203,7 @@ class VoiceService {
   }) async {
     if (!await initSpeech()) return false;
     onSpeechResult = onResult;
+    _wantsContinuousListening = continuous;
     if (_listening && continuous && !manual) {
       // Already running continuous listening loop
       return true;
@@ -234,8 +236,16 @@ class VoiceService {
     } catch (_) {}
   }
 
-  /// Stops speech recognition immediately.
+  /// Stops speech recognition immediately and cancels any automatic
+  /// resume-after-speech (see [speak]).
   Future<void> stopListening() async {
+    _wantsContinuousListening = false;
+    await _pauseListeningForSpeech();
+  }
+
+  /// Pauses the recognizer WITHOUT clearing the continuous-listening
+  /// intent, so [speak] can resume it when it finishes talking.
+  Future<void> _pauseListeningForSpeech() async {
     _listening = false;
     listeningNotifier.value = false;
     onListeningChanged?.call(false);
@@ -263,10 +273,13 @@ class VoiceService {
     final clean = sanitizeForSpeech(text);
     if (clean.isEmpty) return;
 
-    // Temporarily pause microphone while speaking to eliminate echo and feedback
+    // Temporarily pause microphone while speaking to eliminate echo and
+    // feedback — but remember continuous intent so we resume listening
+    // the moment we finish talking (hands-free conversation flow).
     final wasListening = _listening;
+    final resumeContinuous = wasListening && _wantsContinuousListening;
     if (wasListening) {
-      await stopListening();
+      await _pauseListeningForSpeech();
     }
 
     await stopSpeaking();
@@ -301,6 +314,20 @@ class VoiceService {
       }
     } finally {
       isSpeaking.value = false;
+      // Resume hands-free listening immediately after speaking, unless
+      // the user explicitly stopped listening in the meantime (abort /
+      // stand-down clears _wantsContinuousListening via stopListening).
+      if (resumeContinuous && _wantsContinuousListening && !_listening) {
+        try {
+          await _nativeSpeechChannel.invokeMethod('startListening', {
+            'continuous': true,
+            'manual': false,
+          });
+          _listening = true;
+          listeningNotifier.value = true;
+          onListeningChanged?.call(true);
+        } catch (_) {}
+      }
     }
   }
 

@@ -238,6 +238,12 @@ class PapyJarvisService extends ChangeNotifier {
     _keepAwake();
   }
 
+  /// Assistant-style screen wake when the wake word lands on a dark or
+  /// locked phone. Fire-and-forget; failures are irrelevant.
+  void _wakeDeviceBestEffort() {
+    unawaited(_automation.wakeDevice());
+  }
+
   void _keepAwake() {
     _awakeTimer?.cancel();
     _awakeTimer = Timer(const Duration(seconds: 15), () {
@@ -297,15 +303,19 @@ class PapyJarvisService extends ChangeNotifier {
     }
   }
 
-  /// Ensures the Google Assistant style continuous listener is running.
+  /// Ensures the Google Assistant style continuous listener is running,
+  /// including the microphone foreground service that keeps it alive in
+  /// the background / with the screen off.
   void ensureAlwaysOnRunning() {
     if (!SettingsService.instance.papyjarvisAlwaysOn) return;
+    unawaited(_automation.startMicForegroundService());
     startListening();
   }
 
-  /// Stops Always-On supervision.
+  /// Stops Always-On supervision (and its microphone foreground service).
   void stopAlwaysOn() {
     _standDown();
+    unawaited(_automation.stopMicForegroundService());
     stopListening();
   }
 
@@ -622,6 +632,7 @@ class PapyJarvisService extends ChangeNotifier {
           }
           if (wakeCmd != null) {
             _wakeUp();
+            _wakeDeviceBestEffort();
             onWakeWordTriggered?.call();
             HapticFeedback.mediumImpact();
 
@@ -758,6 +769,7 @@ class PapyJarvisService extends ChangeNotifier {
 
     if (wakeCommand != null) {
       _wakeUp();
+      _wakeDeviceBestEffort();
       onWakeWordTriggered?.call();
       HapticFeedback.mediumImpact();
 
@@ -862,7 +874,12 @@ class PapyJarvisService extends ChangeNotifier {
         lower == "that's all" ||
         lower == 'that is all' ||
         lower == "i'm good" ||
-        lower == 'im good') {
+        lower == 'im good' ||
+        lower == 'goodbye' ||
+        lower == 'good bye' ||
+        lower == "that's enough" ||
+        lower == 'never mind' ||
+        lower == 'stop listening') {
       _standDown();
       await _voice.stopListening();
       final reply = PersonalityService.instance.getStandDown();
