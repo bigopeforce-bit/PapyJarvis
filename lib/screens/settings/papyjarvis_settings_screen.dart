@@ -6,7 +6,7 @@ import '../../services/app_usage_service.dart';
 import '../../services/commute_traffic_service.dart';
 import '../../services/conversational_memory_service.dart';
 import '../../services/hermes_evolution_service.dart';
-import '../../services/jarvis_service.dart';
+import '../../services/papyjarvis_service.dart';
 import '../../services/macro_recorder_service.dart';
 import '../../services/personality_service.dart';
 import '../../services/phone_storage_service.dart';
@@ -29,20 +29,20 @@ import '../../widgets/polyglot_diplomat_dialog.dart';
 import '../security/code_black_screen.dart';
 import 'permissions_screen.dart';
 
-/// Dedicated configuration suite for all J.A.R.V.I.S. autonomous capabilities:
+/// Dedicated configuration suite for all PapyJarvis autonomous capabilities:
 /// - Always-On Voice & Speech Synthesis
 /// - Personality & Emotional Intelligence
 /// - Self-Evolving Workflows (Hermes Engine)
 /// - Conversational Memory & Data Governance
 /// - Hermes Self-Evolving tri-partite context (SOUL.md, USER.md, AGENT.md)
-class JarvisSettingsScreen extends StatefulWidget {
-  const JarvisSettingsScreen({super.key});
+class PapyJarvisSettingsScreen extends StatefulWidget {
+  const PapyJarvisSettingsScreen({super.key});
 
   @override
-  State<JarvisSettingsScreen> createState() => _JarvisSettingsScreenState();
+  State<PapyJarvisSettingsScreen> createState() => _PapyJarvisSettingsScreenState();
 }
 
-class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
+class _PapyJarvisSettingsScreenState extends State<PapyJarvisSettingsScreen> {
   final _settings = SettingsService.instance;
   final _hermes = HermesEvolutionService.instance;
 
@@ -93,7 +93,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             ),
             const SizedBox(width: 10),
             const Text(
-              'J.A.R.V.I.S.',
+              'PapyJarvis',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
@@ -105,7 +105,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         children: [
-          _sectionTitle('JARVIS Screen (HUD Visual Style)'),
+          _sectionTitle('PAPYJARVIS Screen (HUD Visual Style)'),
           _screenStyleCard(theme),
           const SizedBox(height: 20),
           _sectionTitle('Always-On Voice & Speech Synthesis'),
@@ -126,8 +126,8 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
           _sectionTitle('📁 Direct Storage & System Telemetry (No UI Taps)'),
           _directToolsCard(theme),
           const SizedBox(height: 20),
-          _sectionTitle('👁️ "Jarvis Eye" — Multimodal Camera Perception'),
-          _jarvisEyeCard(theme),
+          _sectionTitle('👁️ "PapyJarvis Eye" — Multimodal Camera Perception'),
+          _papyjarvisEyeCard(theme),
           const SizedBox(height: 20),
           _sectionTitle('🚀 Stark Superpowers & Cyber Suite'),
           _starkSuperpowersCard(theme),
@@ -168,10 +168,10 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
       );
 
   // ---------------------------------------------------------------------------
-  // 0. JARVIS Screen (Visual Style) Card
+  // 0. PAPYJARVIS Screen (Visual Style) Card
   // ---------------------------------------------------------------------------
   Widget _screenStyleCard(ThemeData theme) {
-    final currentStyle = _settings.jarvisScreenStyle;
+    final currentStyle = _settings.papyjarvisScreenStyle;
 
     return Card(
       child: Padding(
@@ -203,12 +203,12 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'JARVIS Screen Mode',
+                        'PAPYJARVIS Screen Mode',
                         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Choose your visual hologram display for JARVIS mode',
+                        'Choose your visual hologram display for PAPYJARVIS mode',
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -228,9 +228,9 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                     title: 'Arc Reactor',
                     subtitle: '3D Spherical Core & Gyroscope',
                     icon: Icons.blur_circular_rounded,
-                    isSelected: currentStyle == JarvisScreenStyle.arcReactor,
+                    isSelected: currentStyle == PapyJarvisScreenStyle.arcReactor,
                     onTap: () async {
-                      await _settings.setJarvisScreenStyle(JarvisScreenStyle.arcReactor);
+                      await _settings.setPapyJarvisScreenStyle(PapyJarvisScreenStyle.arcReactor);
                       setState(() {});
                     },
                   ),
@@ -239,12 +239,12 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                 Expanded(
                   child: _screenStyleOption(
                     theme: theme,
-                    title: 'Jarvis',
+                    title: 'PapyJarvis',
                     subtitle: '3D Iron Man Hologram Suit',
                     icon: Icons.accessibility_new_rounded,
-                    isSelected: currentStyle == JarvisScreenStyle.jarvis,
+                    isSelected: currentStyle == PapyJarvisScreenStyle.papyjarvis,
                     onTap: () async {
-                      await _settings.setJarvisScreenStyle(JarvisScreenStyle.jarvis);
+                      await _settings.setPapyJarvisScreenStyle(PapyJarvisScreenStyle.papyjarvis);
                       setState(() {});
                     },
                   ),
@@ -343,7 +343,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
   // ---------------------------------------------------------------------------
   Widget _voiceCard(ThemeData theme) {
     final neuralVoiceOptions = [
-      ('en-GB-RyanNeural', 'Ryan (British Neural - Authentic Jarvis)', 'Paul Bettany style, warm, articulate & human'),
+      ('en-GB-RyanNeural', 'Ryan (British Neural - Authentic PapyJarvis)', 'Paul Bettany style, warm, articulate & human'),
       ('en-GB-ThomasNeural', 'Thomas (British Neural - Conversational)', 'Natural UK cadence and smooth phrasing'),
       ('en-US-GuyNeural', 'Guy (US Neural - Studio Male)', 'Polished, authoritative US broadcaster tone'),
       ('en-US-ChristopherNeural', 'Christopher (US Neural - Confident)', 'Direct, crisp and focused'),
@@ -364,16 +364,16 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               subtitle: const Text(
-                'Desk mode: listens silently in the background, ignores room chatter, and wakes on "Hey Jarvis"',
+                'Desk mode: listens silently in the background, ignores room chatter, and wakes on "Hey PapyJarvis"',
                 style: TextStyle(fontSize: 12),
               ),
-              value: _settings.jarvisAlwaysOn,
+              value: _settings.papyjarvisAlwaysOn,
               onChanged: (val) async {
-                await _settings.setJarvisAlwaysOn(val);
+                await _settings.setPapyJarvisAlwaysOn(val);
                 if (val) {
-                  JarvisService.instance.ensureAlwaysOnRunning();
+                  PapyJarvisService.instance.ensureAlwaysOnRunning();
                 } else {
-                  JarvisService.instance.stopAlwaysOn();
+                  PapyJarvisService.instance.stopAlwaysOn();
                 }
                 setState(() {});
               },
@@ -405,7 +405,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Select the studio human voice for Jarvis spoken responses.',
+              'Select the studio human voice for PapyJarvis spoken responses.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -415,7 +415,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    initialValue: _settings.jarvisNeuralVoice,
+                    initialValue: _settings.papyjarvisNeuralVoice,
                     isExpanded: true,
                     decoration: InputDecoration(
                       contentPadding: const EdgeInsets.symmetric(
@@ -441,7 +441,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                     }).toList(),
                     onChanged: (newVoice) async {
                       if (newVoice != null) {
-                        await _settings.setJarvisNeuralVoice(newVoice);
+                        await _settings.setPapyJarvisNeuralVoice(newVoice);
                         setState(() {});
                       }
                     },
@@ -492,8 +492,8 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             SegmentedButton<PersonalityArchetype>(
               segments: const [
                 ButtonSegment(
-                  value: PersonalityArchetype.jarvis,
-                  label: Text('JARVIS', style: TextStyle(fontSize: 11)),
+                  value: PersonalityArchetype.papyjarvis,
+                  label: Text('PAPYJARVIS', style: TextStyle(fontSize: 11)),
                   icon: Icon(Icons.shield_outlined, size: 16),
                 ),
                 ButtonSegment(
@@ -617,13 +617,13 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                 'Hermes Engine: automatically detects user intent and engages hardware protocols',
                 style: TextStyle(fontSize: 12),
               ),
-              value: _settings.jarvisWorkflowsEnabled,
+              value: _settings.papyjarvisWorkflowsEnabled,
               onChanged: (val) async {
-                await _settings.setJarvisWorkflowsEnabled(val);
+                await _settings.setPapyJarvisWorkflowsEnabled(val);
                 setState(() {});
               },
             ),
-            if (_settings.jarvisWorkflowsEnabled) ...[
+            if (_settings.papyjarvisWorkflowsEnabled) ...[
               const SizedBox(height: 8),
               Text(
                 'ACTIVE HARDWARE PROTOCOLS',
@@ -943,7 +943,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                       }
                       await FlutterOverlayWindow.showOverlay(
                         enableDrag: true,
-                        overlayTitle: 'J.A.R.V.I.S. HUD',
+                        overlayTitle: 'PapyJarvis HUD',
                         overlayContent: 'Stark Arc Reactor Core Active',
                         flag: OverlayFlag.defaultFlag,
                         visibility: NotificationVisibility.visibilityPublic,
@@ -959,7 +959,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Floats over any browser or app. Glows Cyan on standby, turns Emerald Green when listening to your voice, and transitions to Solar Gold when computing or speaking.\n\nTap "Summarize Screen" from any webpage or article to receive an articulate executive briefing spoken aloud by J.A.R.V.I.S.',
+              'Floats over any browser or app. Glows Cyan on standby, turns Emerald Green when listening to your voice, and transitions to Solar Gold when computing or speaking.\n\nTap "Summarize Screen" from any webpage or article to receive an articulate executive briefing spoken aloud by PapyJarvis',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.4,
@@ -1025,7 +1025,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'J.A.R.V.I.S. no longer navigates phone settings or taps the screen for routine diagnostic tasks. Hardware specifications, top launcher applications, screen time statistics, and file system creation execute via direct Android APIs.',
+              'PapyJarvis no longer navigates phone settings or taps the screen for routine diagnostic tasks. Hardware specifications, top launcher applications, screen time statistics, and file system creation execute via direct Android APIs.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.4,
@@ -1079,7 +1079,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                   icon: const Icon(Icons.note_add_outlined, size: 14),
                   label: const Text('Write Song File', style: TextStyle(fontSize: 11)),
                   onPressed: () async {
-                    const song = 'Electric Horizons by J.A.R.V.I.S.\nNeon pulses through the titanium frame...';
+                    const song = 'Electric Horizons by PapyJarvis\nNeon pulses through the titanium frame...';
                     final res = await PhoneStorageService.instance.createFile(
                       fileName: 'song.txt',
                       content: song,
@@ -1103,9 +1103,9 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 3b. "Jarvis Eye" Multimodal Camera & Optical Perception Card
+  // 3b. "PapyJarvis Eye" Multimodal Camera & Optical Perception Card
   // ---------------------------------------------------------------------------
-  Widget _jarvisEyeCard(ThemeData theme) {
+  Widget _papyjarvisEyeCard(ThemeData theme) {
     final vision = VisionPerceptionService.instance;
 
     return Card(
@@ -1117,16 +1117,16 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(
-                'Jarvis Eye Optical Perception',
+                'PapyJarvis Eye Optical Perception',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               subtitle: const Text(
                 'Real-time camera snapshot & optical analysis (inspects objects, documents, physical errors, receipts, circuit boards) with LLM visual synthesis',
                 style: TextStyle(fontSize: 12),
               ),
-              value: _settings.jarvisEyeEnabled,
+              value: _settings.papyjarvisEyeEnabled,
               onChanged: (val) async {
-                await _settings.setJarvisEyeEnabled(val);
+                await _settings.setPapyJarvisEyeEnabled(val);
                 setState(() {});
               },
             ),
@@ -1143,7 +1143,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                     : const Icon(Icons.remove_red_eye_outlined, size: 18),
                 label: Text(vision.isInspecting
                     ? 'Scanning Optical Target...'
-                    : 'Test Jarvis Eye Snapshot'),
+                    : 'Test PapyJarvis Eye Snapshot'),
                 onPressed: vision.isInspecting
                     ? null
                     : () async {
@@ -1379,7 +1379,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.radar, color: Color(0xFF00E676)),
               title: const Text('Airspace & Satellite Radar'),
-              subtitle: const Text('"Jarvis, what\'s flying above me?" — Live ADS-B flights and ISS orbital passes'),
+              subtitle: const Text('"PapyJarvis, what\'s flying above me?" — Live ADS-B flights and ISS orbital passes'),
               trailing: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF00E676).withValues(alpha: 0.15),
@@ -1578,7 +1578,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'No macros recorded yet. Tap "Start Recording" or say "Jarvis, record macro <name>" to demonstrate an autonomous skill.',
+                  'No macros recorded yet. Tap "Start Recording" or say "PapyJarvis, record macro <name>" to demonstrate an autonomous skill.',
                   style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
                 ),
               )
@@ -2000,16 +2000,16 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
               ),
               subtitle: const Text(
-                'Jarvis speaks aloud to prompt you about night mode, study sessions, upcoming meetings, and remaining to-dos',
+                'PapyJarvis speaks aloud to prompt you about night mode, study sessions, upcoming meetings, and remaining to-dos',
                 style: TextStyle(fontSize: 12),
               ),
-              value: _settings.jarvisAutoSpeakEnabled,
+              value: _settings.papyjarvisAutoSpeakEnabled,
               onChanged: (val) async {
-                await _settings.setJarvisAutoSpeakEnabled(val);
+                await _settings.setPapyJarvisAutoSpeakEnabled(val);
                 setState(() {});
               },
             ),
-            if (_settings.jarvisAutoSpeakEnabled) ...[
+            if (_settings.papyjarvisAutoSpeakEnabled) ...[
               const Divider(height: 20),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -2018,7 +2018,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                 ),
                 subtitle: const Text(
-                  'Jarvis opens an active listening window after asking a question so you can reply "Yes" or "No" without touching the device',
+                  'PapyJarvis opens an active listening window after asking a question so you can reply "Yes" or "No" without touching the device',
                   style: TextStyle(fontSize: 12),
                 ),
                 value: _settings.proactiveVoiceConfirmationEnabled,
@@ -2146,7 +2146,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Tap any prompt to test Jarvis speaking aloud and awaiting your hands-free voice confirmation ("Yes" / "No"):',
+                'Tap any prompt to test PapyJarvis speaking aloud and awaiting your hands-free voice confirmation ("Yes" / "No"):',
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 10),
@@ -2161,7 +2161,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                       ProactiveAgentService.instance.testProactivePrompt('night');
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Testing Night Mode auto-speak... Say "Yes" or "No" to Jarvis.'),
+                          content: Text('Testing Night Mode auto-speak... Say "Yes" or "No" to PapyJarvis.'),
                           duration: Duration(seconds: 3),
                         ),
                       );
@@ -2174,7 +2174,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                       ProactiveAgentService.instance.testProactivePrompt('study');
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Testing Study Protocol prompt... Say "Yes" or "No" to Jarvis.'),
+                          content: Text('Testing Study Protocol prompt... Say "Yes" or "No" to PapyJarvis.'),
                           duration: Duration(seconds: 3),
                         ),
                       );
@@ -2187,7 +2187,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                       ProactiveAgentService.instance.testProactivePrompt('meeting');
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Testing Meeting Alert... Say "Yes" or "No" to Jarvis.'),
+                          content: Text('Testing Meeting Alert... Say "Yes" or "No" to PapyJarvis.'),
                           duration: Duration(seconds: 3),
                         ),
                       );
@@ -2200,7 +2200,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                       ProactiveAgentService.instance.testProactivePrompt('todo');
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Testing Tasks Review... Say "Yes" or "No" to Jarvis.'),
+                          content: Text('Testing Tasks Review... Say "Yes" or "No" to PapyJarvis.'),
                           duration: Duration(seconds: 3),
                         ),
                       );

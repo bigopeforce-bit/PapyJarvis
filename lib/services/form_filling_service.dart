@@ -10,9 +10,9 @@ import 'personality_service.dart';
 import 'screen_automation_service.dart';
 import 'voice_service.dart';
 
-/// Autonomous Form Filling Service for J.A.R.V.I.S.
+/// Autonomous Form Filling Service for PapyJarvis
 /// Automatically detects form inputs on screen (in any browser, native app, or webview)
-/// and populates them using J.A.R.V.I.S.'s accumulated memory (USER.md and ConversationalMemoryService).
+/// and populates them using PapyJarvis's accumulated memory (USER.md and ConversationalMemoryService).
 class FormFillingService {
   FormFillingService._();
   static final FormFillingService instance = FormFillingService._();

@@ -8,7 +8,7 @@ import 'app.dart';
 import 'overlay/overlay_app.dart';
 import 'services/calendar_reminder_service.dart';
 import 'services/hermes_evolution_service.dart';
-import 'services/jarvis_service.dart';
+import 'services/papyjarvis_service.dart';
 import 'services/native_bridge_service.dart';
 import 'services/screen_automation_service.dart';
 import 'services/sentry_service.dart';
@@ -31,14 +31,14 @@ Future<void> main() async {
   await CalendarReminderService.instance.init();
   await TodoService.instance.init();
 
-  if (settings.jarvisAlwaysOn) {
-    JarvisService.instance.ensureAlwaysOnRunning();
+  if (settings.papyjarvisAlwaysOn) {
+    PapyJarvisService.instance.ensureAlwaysOnRunning();
   }
 
   _wireTelegram(executor, settings);
   _wireOverlayCommands(executor);
 
-  runApp(const PrivateAgentApp());
+  runApp(const PapyJarvisApp());
 }
 
 /// Telegram bot -> task executor wiring.
@@ -130,12 +130,12 @@ void _wireOverlayCommands(TaskExecutor executor) {
         executor.cancel();
         break;
       case 'summarize_screen':
-        unawaited(JarvisService.instance.processCommand('summarize this screen article'));
+        unawaited(PapyJarvisService.instance.processCommand('summarize this screen article'));
         break;
-      case 'jarvis_command':
+      case 'papyjarvis_command':
         final goal = decoded['goal']?.toString().trim() ?? '';
         if (goal.isNotEmpty) {
-          unawaited(JarvisService.instance.processCommand(goal));
+          unawaited(PapyJarvisService.instance.processCommand(goal));
         }
         break;
       case 'toggle_sentry':

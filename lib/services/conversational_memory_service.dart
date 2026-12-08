@@ -44,8 +44,8 @@ class ConversationalMemoryService extends ChangeNotifier {
   static final ConversationalMemoryService instance =
       ConversationalMemoryService._();
 
-  static const _factsKey = 'jarvis_memory_facts_v1';
-  static const _historyKey = 'jarvis_memory_history_v1';
+  static const _factsKey = 'papyjarvis_memory_facts_v1';
+  static const _historyKey = 'papyjarvis_memory_history_v1';
   static const _maxHistoryMessages = 20;
 
   final List<MemoryFact> _facts = [];

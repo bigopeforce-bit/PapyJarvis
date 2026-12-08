@@ -20,10 +20,10 @@ class CodeBlackService extends ChangeNotifier {
 
   static const List<String> disarmPassphrases = [
     'override alpha',
-    'stand down jarvis',
+    'stand down papyjarvis',
     'stand down',
     'abuzar protocol',
-    'jarvis override',
+    'papyjarvis override',
     'alpha protocol',
     'disarm',
     'cancel lockdown',
@@ -46,7 +46,7 @@ class CodeBlackService extends ChangeNotifier {
     notifyListeners();
     HapticFeedback.heavyImpact();
 
-    final navState = PrivateAgentApp.navigatorKey.currentState;
+    final navState = PapyJarvisApp.navigatorKey.currentState;
     if (navState != null) {
       unawaited(navState.push(
         MaterialPageRoute(builder: (_) => const CodeBlackScreen()),

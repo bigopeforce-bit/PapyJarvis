@@ -82,13 +82,13 @@ class EmailMessage {
 /// Inbox access service:
 /// 1. Reads incoming SMS messages directly from the device's telephony inbox.
 /// 2. Reads incoming email notifications from Gmail, Outlook, Yahoo, etc.
-/// 3. Generates concise spoken executive summaries for J.A.R.V.I.S.
+/// 3. Generates concise spoken executive summaries for PapyJarvis
 class InboxService {
   InboxService._();
   static final InboxService instance = InboxService._();
 
   static const MethodChannel _channel =
-      MethodChannel('com.privateagent/accessibility');
+      MethodChannel('com.papyjarvis/accessibility');
 
   /// Fetches the recent SMS inbox messages.
   Future<List<SmsMessage>> getSmsInbox({int limit = 15}) async {

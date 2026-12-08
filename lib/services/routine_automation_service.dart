@@ -1,5 +1,5 @@
 import 'calendar_reminder_service.dart';
-import 'jarvis_tools_service.dart';
+import 'papyjarvis_tools_service.dart';
 import 'system_control_service.dart';
 import 'todo_service.dart';
 
@@ -21,13 +21,13 @@ class RoutineAutomationService {
     } catch (_) {}
 
     // 2. Telemetry: Date, Battery, Weather
-    final dt = JarvisToolsService.instance.getCurrentDateTime();
-    final battery = await JarvisToolsService.instance.getBatteryStatus();
+    final dt = PapyJarvisToolsService.instance.getCurrentDateTime();
+    final battery = await PapyJarvisToolsService.instance.getBatteryStatus();
     final battLevel = battery['level'] as int;
 
     String weatherText = '';
     try {
-      weatherText = await JarvisToolsService.instance
+      weatherText = await PapyJarvisToolsService.instance
           .getWeather(userCity?.isNotEmpty == true ? userCity! : '');
     } catch (_) {}
 
@@ -58,7 +58,7 @@ class RoutineAutomationService {
     try {
       await SystemControlService.instance.setBrightness(0.15);
       await SystemControlService.instance.setVolume(0.20);
-      await JarvisToolsService.instance.setTorch(false);
+      await PapyJarvisToolsService.instance.setTorch(false);
     } catch (_) {}
 
     // 2. Review today's accomplishments

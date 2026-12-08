@@ -58,7 +58,7 @@ class CalendarReminderService extends ChangeNotifier {
   CalendarReminderService._();
   static final CalendarReminderService instance = CalendarReminderService._();
 
-  static const _storageKey = 'jarvis_calendar_items_v1';
+  static const _storageKey = 'papyjarvis_calendar_items_v1';
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
 
@@ -224,7 +224,7 @@ class CalendarReminderService extends ChangeNotifier {
     }).toList();
   }
 
-  /// Natural spoken briefing of today's schedule for JARVIS vocalization.
+  /// Natural spoken briefing of today's schedule for PAPYJARVIS vocalization.
   String getTodayBriefingSpoken() {
     final today = getTodayItems();
     if (today.isEmpty) {

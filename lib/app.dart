@@ -8,18 +8,18 @@ import 'theme/app_theme.dart';
 import 'widgets/arc_reactor_charging_dialog.dart';
 
 /// Root application widget with theme + onboarding routing.
-class PrivateAgentApp extends StatefulWidget {
-  const PrivateAgentApp({super.key});
+class PapyJarvisApp extends StatefulWidget {
+  const PapyJarvisApp({super.key});
 
   /// Global key for overlay dialogs and system-level screen pushes.
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
 
   @override
-  State<PrivateAgentApp> createState() => _PrivateAgentAppState();
+  State<PapyJarvisApp> createState() => _PapyJarvisAppState();
 }
 
-class _PrivateAgentAppState extends State<PrivateAgentApp> {
+class _PapyJarvisAppState extends State<PapyJarvisApp> {
   final _settings = SettingsService.instance;
   bool _chargingHudModalOpen = false;
 
@@ -43,7 +43,7 @@ class _PrivateAgentAppState extends State<PrivateAgentApp> {
     if (ChargingTelemetryService.instance.showCinematicHud.value &&
         !_chargingHudModalOpen) {
       ChargingTelemetryService.instance.showCinematicHud.value = false;
-      final nav = PrivateAgentApp.navigatorKey.currentState;
+      final nav = PapyJarvisApp.navigatorKey.currentState;
       if (nav != null) {
         _chargingHudModalOpen = true;
         showDialog(
@@ -64,8 +64,8 @@ class _PrivateAgentAppState extends State<PrivateAgentApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      navigatorKey: PrivateAgentApp.navigatorKey,
-      title: 'PrivateAgent',
+      navigatorKey: PapyJarvisApp.navigatorKey,
+      title: 'PapyJarvis',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

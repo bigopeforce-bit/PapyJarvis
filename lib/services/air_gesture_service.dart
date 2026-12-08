@@ -8,12 +8,12 @@ import 'system_control_service.dart';
 ///
 /// Enables touch-free phone control using the device's optical proximity
 /// and front sensory matrix. Allows mid-air hand waves, double-waves, and
-/// palm hovers to control media playback, wake J.A.R.V.I.S., and trigger actions.
+/// palm hovers to control media playback, wake PapyJarvis, and trigger actions.
 class AirGestureService extends ChangeNotifier {
   AirGestureService._();
 
   static final AirGestureService instance = AirGestureService._();
-  static const MethodChannel _channel = MethodChannel('com.privateagent/accessibility');
+  static const MethodChannel _channel = MethodChannel('com.papyjarvis/accessibility');
 
   bool _isEnabled = false;
   String _lastGesture = 'none';

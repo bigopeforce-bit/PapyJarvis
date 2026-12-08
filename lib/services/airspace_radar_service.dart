@@ -50,7 +50,7 @@ class SatellitePass {
   });
 }
 
-/// 📡 Overhead Airspace & Satellite Radar Service ("Jarvis, what's flying above me?")
+/// 📡 Overhead Airspace & Satellite Radar Service ("PapyJarvis, what's flying above me?")
 ///
 /// Integrates live ADS-B flight feeds from OpenSky Network and ISS orbital vectors.
 /// Resolves flights passing directly above the user's location with altitude, speed, and trajectory.
@@ -206,7 +206,7 @@ class AirspaceRadarService extends ChangeNotifier {
     ];
   }
 
-  /// Spoken natural telemetry summary for J.A.R.V.I.S.
+  /// Spoken natural telemetry summary for PapyJarvis
   Future<String> getSpokenAirspaceReport() async {
     await scanAirspace();
     final count = _nearbyFlights.length;

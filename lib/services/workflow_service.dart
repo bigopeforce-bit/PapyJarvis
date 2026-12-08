@@ -8,9 +8,9 @@ import 'sentry_service.dart';
 import 'smart_home_service.dart';
 import 'system_control_service.dart';
 
-/// An autonomous workflow/protocol evolved by J.A.R.V.I.S. (Hermes Agent pattern).
+/// An autonomous workflow/protocol evolved by PapyJarvis (Hermes Agent pattern).
 /// Sets system settings, hardware parameters, and executes routines.
-class JarvisWorkflow {
+class PapyJarvisWorkflow {
   final String id;
   final String name;
   final List<String> triggerKeywords;
@@ -20,7 +20,7 @@ class JarvisWorkflow {
   final bool? torch; // true = on, false = off, null = unchanged
   final String spokenConfirmation;
 
-  const JarvisWorkflow({
+  const PapyJarvisWorkflow({
     required this.id,
     required this.name,
     required this.triggerKeywords,
@@ -42,7 +42,7 @@ class JarvisWorkflow {
         'spokenConfirmation': spokenConfirmation,
       };
 
-  factory JarvisWorkflow.fromJson(Map<String, dynamic> json) => JarvisWorkflow(
+  factory PapyJarvisWorkflow.fromJson(Map<String, dynamic> json) => PapyJarvisWorkflow(
         id: json['id'] as String,
         name: json['name'] as String,
         triggerKeywords: (json['triggerKeywords'] as List?)
@@ -56,7 +56,7 @@ class JarvisWorkflow {
         spokenConfirmation: json['spokenConfirmation'] as String? ?? '',
       );
 
-  JarvisWorkflow copyWith({
+  PapyJarvisWorkflow copyWith({
     String? id,
     String? name,
     List<String>? triggerKeywords,
@@ -66,7 +66,7 @@ class JarvisWorkflow {
     bool? torch,
     String? spokenConfirmation,
   }) {
-    return JarvisWorkflow(
+    return PapyJarvisWorkflow(
       id: id ?? this.id,
       name: name ?? this.name,
       triggerKeywords: triggerKeywords ?? this.triggerKeywords,
@@ -86,11 +86,11 @@ class WorkflowService extends ChangeNotifier {
   WorkflowService._();
   static final WorkflowService instance = WorkflowService._();
 
-  static const _storageKey = 'jarvis_workflows_v1';
-  final List<JarvisWorkflow> _workflows = [];
+  static const _storageKey = 'papyjarvis_workflows_v1';
+  final List<PapyJarvisWorkflow> _workflows = [];
   bool _initialized = false;
 
-  List<JarvisWorkflow> get workflows => List.unmodifiable(_workflows);
+  List<PapyJarvisWorkflow> get workflows => List.unmodifiable(_workflows);
 
   Future<void> init() async {
     if (_initialized) return;
@@ -107,7 +107,7 @@ class WorkflowService extends ChangeNotifier {
           for (final item in decoded) {
             if (item is Map) {
               _workflows.add(
-                JarvisWorkflow.fromJson(
+                PapyJarvisWorkflow.fromJson(
                   item.map((k, v) => MapEntry('$k', v)),
                 ),
               );
@@ -143,7 +143,7 @@ class WorkflowService extends ChangeNotifier {
 
   void _seedDefaults() {
     _workflows.addAll([
-      const JarvisWorkflow(
+      const PapyJarvisWorkflow(
         id: 'study',
         name: 'Study Protocol',
         triggerKeywords: ['study', 'studying', 'exam', 'exams', 'study mode', 'study protocol', 'study session', 'start studying'],
@@ -154,7 +154,7 @@ class WorkflowService extends ChangeNotifier {
         spokenConfirmation:
             'Study Protocol is now active, sir. Screen brightness is calibrated to 45 percent and distracting audio is muted so you can focus completely. Best of luck with your study session, sir. Let me know if you need anything else.',
       ),
-      const JarvisWorkflow(
+      const PapyJarvisWorkflow(
         id: 'night',
         name: 'Night / Sleep Protocol',
         triggerKeywords: ['sleep', 'sleeping', 'bedtime', 'goodnight', 'night mode', 'night protocol', 'sleep mode', 'sleep protocol', 'go to sleep'],
@@ -165,7 +165,7 @@ class WorkflowService extends ChangeNotifier {
         spokenConfirmation:
             'Night Protocol engaged, sir. Display is dimmed to minimum luminosity, audio is silenced, and flashlight is deactivated. Have a restful night, sir. Sleep well.',
       ),
-      const JarvisWorkflow(
+      const PapyJarvisWorkflow(
         id: 'work',
         name: 'Work / Focus Protocol',
         triggerKeywords: ['work mode', 'work protocol', 'focus mode', 'focus protocol', 'meeting mode', 'deep work'],
@@ -175,7 +175,7 @@ class WorkflowService extends ChangeNotifier {
         spokenConfirmation:
             'Focus Protocol is active, sir. Alerts are muted and display is balanced for your workspace. Let me know if you need anything else, sir.',
       ),
-      const JarvisWorkflow(
+      const PapyJarvisWorkflow(
         id: 'cinema',
         name: 'Cinema Protocol',
         triggerKeywords: ['cinema', 'cinema mode', 'cinema protocol', 'movie mode', 'theatre mode', 'theater mode'],
@@ -185,7 +185,7 @@ class WorkflowService extends ChangeNotifier {
         spokenConfirmation:
             'Cinema Protocol is engaged, sir. Display is dimmed and acoustics elevated to 70 percent. Enjoy your film, sir. I will be right here if you need anything.',
       ),
-      const JarvisWorkflow(
+      const PapyJarvisWorkflow(
         id: 'sentry',
         name: 'Sentry Protocol (Tactical Watchdog)',
         triggerKeywords: [
@@ -220,7 +220,7 @@ class WorkflowService extends ChangeNotifier {
   }
 
   /// Evaluates user speech to find a matching evolved workflow.
-  JarvisWorkflow? findMatch(String speech) {
+  PapyJarvisWorkflow? findMatch(String speech) {
     final trimmed = speech.trim();
     if (trimmed.isEmpty) return null;
     final lower = trimmed.toLowerCase();
@@ -247,7 +247,7 @@ class WorkflowService extends ChangeNotifier {
   }
 
   /// Executes a matched workflow on device hardware.
-  Future<bool> executeWorkflow(JarvisWorkflow workflow) async {
+  Future<bool> executeWorkflow(PapyJarvisWorkflow workflow) async {
     final system = SystemControlService.instance;
 
     // 1. Audio volume
@@ -289,7 +289,7 @@ class WorkflowService extends ChangeNotifier {
   }
 
   /// Self-evolves: adds a newly learned user workflow.
-  Future<void> learnWorkflow(JarvisWorkflow newWorkflow) async {
+  Future<void> learnWorkflow(PapyJarvisWorkflow newWorkflow) async {
     _workflows.removeWhere((w) => w.id == newWorkflow.id);
     _workflows.add(newWorkflow);
     await _persist();

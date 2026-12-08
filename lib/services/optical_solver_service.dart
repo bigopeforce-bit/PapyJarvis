@@ -72,7 +72,7 @@ class OpticalSolverService extends ChangeNotifier {
       );
 
       final prompt = '''
-You are the Real-Time Optical HUD Solver module of J.A.R.V.I.S.
+You are the Real-Time Optical HUD Solver module of PapyJarvis
 Analyze the following optical camera inspection data and provide an ultra-precise, step-by-step solution.
 
 Target Mode: ${targetMode.name}

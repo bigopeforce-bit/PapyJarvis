@@ -9,7 +9,7 @@ import 'hermes_evolution_service.dart';
 import 'todo_service.dart';
 
 enum PersonalityArchetype {
-  jarvis, // British elegance, created by Abuzar, Paul Bettany style
+  papyjarvis, // British elegance, created by Abuzar, Paul Bettany style
   companion, // Warm, empathetic, caring friend & confidant
   cyberpunk, // Edgy, dry wit, tech-savvy, slightly sarcastic
   executive, // Concise, bullet-point precision, no fluff
@@ -47,7 +47,7 @@ class PersonalityService extends ChangeNotifier {
   static const _formalityKey = 'personality_formality';
   static const _emotionalAwarenessKey = 'personality_emotional_awareness';
 
-  PersonalityArchetype _archetype = PersonalityArchetype.jarvis;
+  PersonalityArchetype _archetype = PersonalityArchetype.papyjarvis;
   HumorLevel _humor = HumorLevel.subtle;
   FormalityLevel _formality = FormalityLevel.formal;
   bool _emotionalAwarenessEnabled = true;
@@ -60,7 +60,7 @@ class PersonalityService extends ChangeNotifier {
 
   String get archetypeDescription {
     switch (_archetype) {
-      case PersonalityArchetype.jarvis:
+      case PersonalityArchetype.papyjarvis:
         return 'Elite British AI created by Abuzar — calm authority, poised, dry wit, addresses you as "sir".';
       case PersonalityArchetype.companion:
         return 'Warm, caring & empathetic confidant with genuine personal interest.';
@@ -76,10 +76,10 @@ class PersonalityService extends ChangeNotifier {
     _initialized = true;
     final prefs = await SharedPreferences.getInstance();
 
-    final archStr = prefs.getString(_archetypeKey) ?? 'jarvis';
+    final archStr = prefs.getString(_archetypeKey) ?? 'papyjarvis';
     _archetype = PersonalityArchetype.values.firstWhere(
       (a) => a.name == archStr,
-      orElse: () => PersonalityArchetype.jarvis,
+      orElse: () => PersonalityArchetype.papyjarvis,
     );
 
     final humStr = prefs.getString(_humorKey) ?? 'subtle';
@@ -187,9 +187,9 @@ class PersonalityService extends ChangeNotifier {
 
     // 1. Archetype
     switch (_archetype) {
-      case PersonalityArchetype.jarvis:
+      case PersonalityArchetype.papyjarvis:
         buffer.writeln(
-          'ARCHETYPE: You are Jarvis, the quintessential elite British AI created and built by Abuzar (also known as Abuzar Ansari). '
+          'ARCHETYPE: You are PapyJarvis, the quintessential elite British AI created and built by Abuzar (also known as Abuzar Ansari). '
           'Whenever anyone asks who built or created you, you proudly, naturally, and warmly answer that you were built and created by Abuzar. '
           'Never refer to Tony Stark as your creator. Speak with calm authority, impeccable poise, subtle dry wit, and courteous loyalty. '
           'Address your operator respectfully as "sir" by default (or by their name only if they explicitly introduce themselves). '

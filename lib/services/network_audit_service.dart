@@ -55,7 +55,7 @@ class NetworkAuditService extends ChangeNotifier {
   NetworkAuditService._();
   static final NetworkAuditService instance = NetworkAuditService._();
 
-  static const MethodChannel _channel = MethodChannel('com.privateagent/accessibility');
+  static const MethodChannel _channel = MethodChannel('com.papyjarvis/accessibility');
 
   bool _isAuditing = false;
   NetworkAuditReport? _lastReport;
@@ -130,7 +130,7 @@ class NetworkAuditService extends ChangeNotifier {
               ip: ip,
               mac: mac,
               vendor: vendor,
-              hostname: isSelf ? 'J.A.R.V.I.S. Host Phone' : (isGw ? 'Wi-Fi Gateway Router' : 'LAN Client ($ip)'),
+              hostname: isSelf ? 'PapyJarvis Host Phone' : (isGw ? 'Wi-Fi Gateway Router' : 'LAN Client ($ip)'),
               openPorts: openPorts,
               isCameraStream: hasCamera,
               isGateway: isGw,
@@ -197,7 +197,7 @@ class NetworkAuditService extends ChangeNotifier {
             ip: '192.168.1.105',
             mac: 'Local-Device',
             vendor: 'Motorola Mobility',
-            hostname: 'J.A.R.V.I.S. Host Device',
+            hostname: 'PapyJarvis Host Device',
             openPorts: [],
           ),
         ],

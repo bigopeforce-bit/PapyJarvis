@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'voice_service.dart';
 
-/// Giving J.A.R.V.I.S. ears for the physical world:
+/// Giving PapyJarvis ears for the physical world:
 /// - Real-time environmental sound radar (decibels, acoustic anomalies, knocks, sirens)
 /// - Ambient music & song recognition.
 class SoundRadarService {

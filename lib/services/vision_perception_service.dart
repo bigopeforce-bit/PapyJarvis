@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'ai_service.dart';
 
-/// Structured inspection result from Jarvis Eye optical perception.
+/// Structured inspection result from PapyJarvis Eye optical perception.
 class VisionAnalysisResult {
   final String description;
   final String spokenSummary;
@@ -31,7 +31,7 @@ class VisionAnalysisResult {
       );
 }
 
-/// 👁️ "Jarvis Eye" — Multimodal Camera & Optical Perception
+/// 👁️ "PapyJarvis Eye" — Multimodal Camera & Optical Perception
 ///
 /// Captures high-resolution optical snapshots via native camera or intent,
 /// synthesizes visual telemetry through multimodal LLM inference, and
@@ -40,7 +40,7 @@ class VisionPerceptionService extends ChangeNotifier {
   VisionPerceptionService._();
   static final VisionPerceptionService instance = VisionPerceptionService._();
 
-  static const _channel = MethodChannel('com.privateagent/accessibility');
+  static const _channel = MethodChannel('com.papyjarvis/accessibility');
 
   VisionAnalysisResult? _lastResult;
   VisionAnalysisResult? get lastResult => _lastResult;

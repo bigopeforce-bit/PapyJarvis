@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:private_agent/app.dart';
-import 'package:private_agent/models/skill.dart';
-import 'package:private_agent/models/task_step.dart';
-import 'package:private_agent/screens/settings/settings_screen.dart';
-import 'package:private_agent/services/jarvis_tools_service.dart';
-import 'package:private_agent/services/settings_service.dart';
-import 'package:private_agent/services/voice_service.dart';
-import 'package:private_agent/services/workflow_service.dart';
+import 'package:papyjarvis/app.dart';
+import 'package:papyjarvis/models/skill.dart';
+import 'package:papyjarvis/models/task_step.dart';
+import 'package:papyjarvis/screens/settings/settings_screen.dart';
+import 'package:papyjarvis/services/papyjarvis_tools_service.dart';
+import 'package:papyjarvis/services/settings_service.dart';
+import 'package:papyjarvis/services/voice_service.dart';
+import 'package:papyjarvis/services/workflow_service.dart';
 
 void main() {
   group('TaskStep parsing', () {
@@ -91,8 +91,8 @@ void main() {
       await settings.setAppMode(AppMode.chat);
       expect(settings.appMode, AppMode.chat);
 
-      await settings.setAppMode(AppMode.jarvis);
-      expect(settings.appMode, AppMode.jarvis);
+      await settings.setAppMode(AppMode.papyjarvis);
+      expect(settings.appMode, AppMode.papyjarvis);
 
       await settings.setAppMode(AppMode.agent);
       expect(settings.appMode, AppMode.agent);
@@ -111,10 +111,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await SettingsService.instance.init();
 
-    await tester.pumpWidget(const PrivateAgentApp());
+    await tester.pumpWidget(const PapyJarvisApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Meet J.A.R.V.I.S.'), findsOneWidget);
+    expect(find.text('Meet PapyJarvis'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
   });
 
@@ -155,13 +155,13 @@ void main() {
     expect(settings.model, 'qwen2.5:7b');
   });
 
-  group('JARVIS & Hermes Workflow tests', () {
+  group('PAPYJARVIS & Hermes Workflow tests', () {
     test('WorkflowService matches study, sleep, and cinema protocols', () async {
       SharedPreferences.setMockInitialValues({});
       final workflows = WorkflowService.instance;
       await workflows.init();
 
-      final studyMatch = workflows.findMatch('Jarvis I have to study for exams');
+      final studyMatch = workflows.findMatch('PapyJarvis I have to study for exams');
       expect(studyMatch, isNotNull);
       expect(studyMatch!.id, 'study');
       expect(studyMatch.brightness, 0.45);
@@ -178,41 +178,41 @@ void main() {
       expect(cinemaMatch.volume, 0.70);
     });
 
-    test('SettingsService persists JARVIS configuration', () async {
+    test('SettingsService persists PAPYJARVIS configuration', () async {
       SharedPreferences.setMockInitialValues({});
       final settings = SettingsService.instance;
       await settings.init();
 
-      expect(settings.jarvisAlwaysOn, isTrue);
-      expect(settings.jarvisVoice, 'paul');
-      expect(settings.jarvisNeuralVoice, 'en-GB-RyanNeural');
+      expect(settings.papyjarvisAlwaysOn, isTrue);
+      expect(settings.papyjarvisVoice, 'paul');
+      expect(settings.papyjarvisNeuralVoice, 'en-GB-RyanNeural');
       expect(settings.useNeuralVoice, isTrue);
-      expect(settings.jarvisWorkflowsEnabled, isTrue);
+      expect(settings.papyjarvisWorkflowsEnabled, isTrue);
 
-      await settings.setJarvisAlwaysOn(false);
-      await settings.setJarvisVoice('friday');
-      await settings.setJarvisNeuralVoice('en-US-GuyNeural');
+      await settings.setPapyJarvisAlwaysOn(false);
+      await settings.setPapyJarvisVoice('friday');
+      await settings.setPapyJarvisNeuralVoice('en-US-GuyNeural');
       await settings.setUseNeuralVoice(false);
-      await settings.setJarvisWorkflowsEnabled(false);
+      await settings.setPapyJarvisWorkflowsEnabled(false);
 
-      expect(settings.jarvisAlwaysOn, isFalse);
-      expect(settings.jarvisVoice, 'friday');
-      expect(settings.jarvisNeuralVoice, 'en-US-GuyNeural');
+      expect(settings.papyjarvisAlwaysOn, isFalse);
+      expect(settings.papyjarvisVoice, 'friday');
+      expect(settings.papyjarvisNeuralVoice, 'en-US-GuyNeural');
       expect(settings.useNeuralVoice, isFalse);
-      expect(settings.jarvisWorkflowsEnabled, isFalse);
+      expect(settings.papyjarvisWorkflowsEnabled, isFalse);
     });
 
-    test('JarvisToolsService formats temporal diagnostics', () {
-      final dt = JarvisToolsService.instance.getCurrentDateTime();
+    test('PapyJarvisToolsService formats temporal diagnostics', () {
+      final dt = PapyJarvisToolsService.instance.getCurrentDateTime();
       expect(dt, isNotEmpty);
       expect(dt.contains(DateTime.now().year.toString()), isTrue);
     });
 
-    test('VoiceService sanitizes J.A.R.V.I.S. into natural spoken Jarvis', () {
+    test('VoiceService sanitizes PapyJarvis into natural spoken PapyJarvis', () {
       final voice = VoiceService.instance;
-      expect(voice.sanitizeForSpeech('I am J.A.R.V.I.S., sir.'), 'I am Jarvis, sir.');
-      expect(voice.sanitizeForSpeech('Hello J.A.R.V.I.S'), 'Hello Jarvis');
-      expect(voice.sanitizeForSpeech('Welcome to JARVIS mode'), 'Welcome to Jarvis mode');
+      expect(voice.sanitizeForSpeech('I am PapyJarvis, sir.'), 'I am PapyJarvis, sir.');
+      expect(voice.sanitizeForSpeech('Hello PapyJarvis'), 'Hello PapyJarvis');
+      expect(voice.sanitizeForSpeech('Welcome to PAPYJARVIS mode'), 'Welcome to PapyJarvis mode');
     });
   });
 }

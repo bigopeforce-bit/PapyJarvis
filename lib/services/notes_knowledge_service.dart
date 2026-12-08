@@ -51,7 +51,7 @@ class NotesKnowledgeService extends ChangeNotifier {
   NotesKnowledgeService._();
   static final NotesKnowledgeService instance = NotesKnowledgeService._();
 
-  static const _storageKey = 'jarvis_notes_knowledge_v1';
+  static const _storageKey = 'papyjarvis_notes_knowledge_v1';
   final List<NoteEntry> _notes = [];
   bool _initialized = false;
 

@@ -17,7 +17,7 @@ import 'system_control_service.dart';
 import 'system_diagnostics_service.dart';
 import 'workflow_service.dart';
 
-/// Real-time tools powering the J.A.R.V.I.S. intelligence core:
+/// Real-time tools powering the PapyJarvis intelligence core:
 /// - Real-Time Breaking News (Google News Live RSS Feed)
 /// - Live Web Search (DuckDuckGo & Wikipedia APIs)
 /// - Real-Time Weather (wttr.in)
@@ -25,12 +25,12 @@ import 'workflow_service.dart';
 /// - Hardware Telemetry (Battery, Flashlight/Torch, Volume, Brightness)
 /// - Temporal Computations (Exact Local & World Times)
 /// - App Launching & Contact Dialer
-class JarvisToolsService {
-  JarvisToolsService._();
-  static final JarvisToolsService instance = JarvisToolsService._();
+class PapyJarvisToolsService {
+  PapyJarvisToolsService._();
+  static final PapyJarvisToolsService instance = PapyJarvisToolsService._();
 
   static const MethodChannel _channel =
-      MethodChannel('com.privateagent/accessibility');
+      MethodChannel('com.papyjarvis/accessibility');
 
   final http.Client _client = http.Client();
 
@@ -148,7 +148,7 @@ class JarvisToolsService {
 
     // Strip leading conversational phrases
     clean = clean.replaceAll(
-      RegExp(r'^(jarvis|search\s+for|look\s+up|google|find\s+out|tell\s+me\s+about|what\s+is|who\s+is|check\s+online\s+for)\s+', caseSensitive: false),
+      RegExp(r'^(papyjarvis|search\s+for|look\s+up|google|find\s+out|tell\s+me\s+about|what\s+is|who\s+is|check\s+online\s+for)\s+', caseSensitive: false),
       '',
     ).trim();
 
@@ -177,7 +177,7 @@ class JarvisToolsService {
           final sUrl = Uri.parse(
             'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=$encoded&utf8=&format=json',
           );
-          final resp = await _client.get(sUrl, headers: {'User-Agent': 'JARVIS-PrivateAgent/1.0'}).timeout(const Duration(seconds: 4));
+          final resp = await _client.get(sUrl, headers: {'User-Agent': 'PAPYJARVIS-PapyJarvis/1.0'}).timeout(const Duration(seconds: 4));
           if (resp.statusCode == 200) {
             final json = jsonDecode(resp.body);
             final searchList = json?['query']?['search'] as List?;
@@ -187,7 +187,7 @@ class JarvisToolsService {
                 final pageUrl = Uri.parse(
                   'https://en.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(topTitle.replaceAll(' ', '_'))}',
                 );
-                final pageResp = await _client.get(pageUrl, headers: {'User-Agent': 'JARVIS-PrivateAgent/1.0'}).timeout(const Duration(seconds: 4));
+                final pageResp = await _client.get(pageUrl, headers: {'User-Agent': 'PAPYJARVIS-PapyJarvis/1.0'}).timeout(const Duration(seconds: 4));
                 if (pageResp.statusCode == 200) {
                   final pageData = jsonDecode(pageResp.body);
                   final extract = pageData?['extract']?.toString() ?? '';

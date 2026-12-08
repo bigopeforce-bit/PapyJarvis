@@ -52,7 +52,7 @@ class TodoService extends ChangeNotifier {
   TodoService._();
   static final TodoService instance = TodoService._();
 
-  static const _storageKey = 'jarvis_todos_v1';
+  static const _storageKey = 'papyjarvis_todos_v1';
   final List<TodoItem> _items = [];
   bool _initialized = false;
 

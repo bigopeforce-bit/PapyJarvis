@@ -52,7 +52,7 @@ class FloatingCopilotService extends ChangeNotifier {
 
       await FlutterOverlayWindow.showOverlay(
         enableDrag: true,
-        overlayTitle: "J.A.R.V.I.S. Floating Co-Pilot",
+        overlayTitle: "PapyJarvis Floating Co-Pilot",
         overlayContent: "Universal Screen Assistant Active",
         alignment: OverlayAlignment.centerRight,
         visibility: NotificationVisibility.visibilityPublic,
@@ -95,7 +95,7 @@ class FloatingCopilotService extends ChangeNotifier {
       final screenText = textNodes.take(40).join(' | ');
 
       final prompt = '''
-You are the Holographic Floating Co-Pilot module of J.A.R.V.I.S.
+You are the Holographic Floating Co-Pilot module of PapyJarvis
 Analyze the following on-screen content captured from the active Android foreground app.
 
 On-Screen Text Dump:
