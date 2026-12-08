@@ -17,6 +17,7 @@ import 'services/settings_service.dart';
 import 'services/task_executor.dart';
 import 'services/telegram_service.dart';
 import 'services/todo_service.dart';
+import 'services/watchdog_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,10 @@ Future<void> main() async {
 
   if (settings.papyjarvisAlwaysOn) {
     PapyJarvisService.instance.ensureAlwaysOnRunning();
+  }
+  // Silent self-healing watchdog (PapyJarvis-owned services only).
+  if (settings.watchdogEnabled) {
+    WatchdogService.instance.start();
   }
 
   _wireTelegram(executor, settings);

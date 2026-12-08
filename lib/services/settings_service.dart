@@ -304,6 +304,25 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Persisted Sentry armed state (user intent). Used only by the
+  /// self-healing watchdog to re-arm Sentry after a restart/crash.
+  /// Never enables covert monitoring by itself.
+  bool get sentryArmed => _prefs?.getBool('papyjarvis_sentry_armed') ?? false;
+  Future<void> setSentryArmed(bool value) async {
+    await _prefs?.setBool('papyjarvis_sentry_armed', value);
+    notifyListeners();
+  }
+
+  /// Silent self-healing watchdog: periodically ensures enabled
+  /// PapyJarvis services (always-on/mic, Telegram polling, Sentry
+  /// re-arm) are running. On by default; no activity logging or
+  /// exfiltration.
+  bool get watchdogEnabled => _prefs?.getBool('papyjarvis_watchdog_enabled') ?? true;
+  Future<void> setWatchdogEnabled(bool value) async {
+    await _prefs?.setBool('papyjarvis_watchdog_enabled', value);
+    notifyListeners();
+  }
+
   DateTime? get lastUpdateCheckAt {
     final raw = _prefs?.getString('papyjarvis_last_update_check');
     return raw == null ? null : DateTime.tryParse(raw);

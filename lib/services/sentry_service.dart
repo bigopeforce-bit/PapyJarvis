@@ -40,14 +40,15 @@ class SentryService extends ChangeNotifier {
     }
   }
 
-  Future<bool> armSentry() async {
+  Future<bool> armSentry({bool silent = false}) async {
     try {
       final success = await _channel.invokeMethod<bool>('startSentryMode') ?? false;
       _isArmed = success;
       _breachDetected = false;
+      await SettingsService.instance.setSentryArmed(success);
       notifyListeners();
 
-      if (success) {
+      if (success && !silent) {
         final msg = PersonalityService.instance.getSentryAck(arm: true);
         await VoiceService.instance.speak(msg);
       }
@@ -55,12 +56,13 @@ class SentryService extends ChangeNotifier {
     } catch (e) {
       debugPrint('[SentryService] Arm failed: $e');
       _isArmed = false;
+      await SettingsService.instance.setSentryArmed(false);
       notifyListeners();
       return false;
     }
   }
 
-  Future<bool> disarmSentry() async {
+  Future<bool> disarmSentry({bool silent = false}) async {
     try {
       await _channel.invokeMethod('stopSentryMode');
     } catch (e) {
@@ -68,10 +70,13 @@ class SentryService extends ChangeNotifier {
     }
     _isArmed = false;
     _breachDetected = false;
+    await SettingsService.instance.setSentryArmed(false);
     notifyListeners();
 
-    final msg = PersonalityService.instance.getSentryAck(arm: false);
-    await VoiceService.instance.speak(msg);
+    if (!silent) {
+      final msg = PersonalityService.instance.getSentryAck(arm: false);
+      await VoiceService.instance.speak(msg);
+    }
     return true;
   }
 

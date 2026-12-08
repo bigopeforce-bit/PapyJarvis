@@ -59,6 +59,7 @@ import 'todo_service.dart';
 import 'vision_perception_service.dart';
 import 'voice_service.dart';
 import 'workflow_service.dart';
+import 'watchdog_service.dart';
 
 /// Active operational phase of PAPYJARVIS.
 enum PapyJarvisPhase {
