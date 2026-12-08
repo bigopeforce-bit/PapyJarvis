@@ -1641,6 +1641,228 @@ class PapyJarvisService extends ChangeNotifier {
     final isStorageCreate = (lower.contains('create') || lower.contains('write') || lower.contains('make')) &&
         (lower.contains('file') || lower.contains('song') || lower.contains('download') || lower.contains('notes.txt'));
 
+    // 3e-8. Self-setup / self-configure / self-evolve (transparent, on-device).
+    final isSelfSetup = lower.contains('setup yourself') ||
+        lower.contains('set yourself up') ||
+        lower.contains('self setup') ||
+        lower.contains('self-setup') ||
+        lower.contains('configure yourself') ||
+        lower.contains('run setup') ||
+        lower.contains('initialize yourself') ||
+        lower.contains('initialise yourself');
+    final isSelfEvolve = lower.contains('evolve yourself') ||
+        lower.contains('self evolve') ||
+        lower.contains('self-evolve') ||
+        lower.contains('update your memory') ||
+        lower.contains('update your context') ||
+        lower.contains('update your brain') ||
+        lower.contains('refresh your memory');
+
+    if (isSelfSetup) {
+      _phase = PapyJarvisPhase.thinking;
+      _statusMessage = 'SELF-SETUP // CONFIGURING';
+      notifyListeners();
+
+      final settings = SettingsService.instance;
+      final changes = <String>[];
+
+      // Safe recommended defaults (transparent). Never enables covert monitoring.
+      if (!settings.watchdogEnabled) {
+        await settings.setWatchdogEnabled(true);
+        WatchdogService.instance.start();
+        changes.add('watchdog enabled');
+      } else {
+        WatchdogService.instance.start();
+      }
+      if (!settings.offlineFallbackEnabled) {
+        await settings.setOfflineFallbackEnabled(true);
+        changes.add('offline fallback enabled');
+      }
+      if (!settings.papyjarvisAlwaysOn) {
+        await settings.setPapyJarvisAlwaysOn(true);
+        ensureAlwaysOnRunning();
+        changes.add('always-on listening enabled');
+      } else {
+        ensureAlwaysOnRunning();
+      }
+      // Use free no-key provider only when no API key is configured.
+      final hasKey = settings.apiKey.trim().isNotEmpty;
+      final isKeylessProvider = settings.provider == 'pollinations' || settings.provider == 'ollama';
+      if (!hasKey && !isKeylessProvider) {
+        await settings.setProvider('pollinations');
+        changes.add('switched to free Pollinations provider (no key)');
+      }
+      await WatchdogService.instance.healNow(reason: 'self-setup');
+
+      final acc = await _automation.isServiceEnabled();
+      final report = StringBuffer()
+        ..write('Self-setup complete, sir. ')
+        ..write(changes.isEmpty ? 'Your core settings were already healthy. ' : 'I configured: ${changes.join(', ')}. ')
+        ..write(acc ? 'Accessibility is active. ' : 'Accessibility is not enabled yet — open Health Check to fix it. ')
+        ..write('Provider: ${settings.provider}, model: ${settings.model}. ')
+        ..write('I can only configure my own PapyJarvis settings and routines; I cannot rewrite my installed app code.');
+
+      _lastPapyJarvisSpeech = report.toString();
+      _phase = PapyJarvisPhase.speaking;
+      _statusMessage = 'SELF-SETUP COMPLETE';
+      notifyListeners();
+      await _voice.speak(_lastPapyJarvisSpeech);
+      await _startFollowUpListening();
+      return;
+    }
+
+    if (isSelfEvolve) {
+      _phase = PapyJarvisPhase.thinking;
+      _statusMessage = 'SELF-EVOLUTION // UPDATING CONTEXT';
+      notifyListeners();
+      await HermesEvolutionService.instance.evolveContext();
+      final reply =
+          'Self-evolution complete, sir. I refreshed my SOUL, USER, and AGENT context from your latest preferences, facts, and workflows.';
+      _lastPapyJarvisSpeech = reply;
+      _phase = PapyJarvisPhase.speaking;
+      _statusMessage = 'SELF-EVOLUTION COMPLETE';
+      notifyListeners();
+      await _voice.speak(reply);
+      await _startFollowUpListening();
+      return;
+    }
+
+    // 3e-9. Configure PapyJarvis settings by voice (transparent, on-device).
+    final isSettingsConfig = (lower.startsWith('enable ') ||
+            lower.startsWith('disable ') ||
+            lower.startsWith('turn on ') ||
+            lower.startsWith('turn off ') ||
+            lower.startsWith('set ') ||
+            lower.startsWith('switch ') ||
+            lower.startsWith('use ')) &&
+        (lower.contains('watchdog') ||
+            lower.contains('always on') ||
+            lower.contains('always-on') ||
+            lower.contains('offline fallback') ||
+            lower.contains('sentry silent') ||
+            lower.contains('silent alarm') ||
+            lower.contains('telegram alert') ||
+            lower.contains('risky action') ||
+            lower.contains('confirmation') ||
+            lower.contains('neural voice') ||
+            lower.contains('auto check updates') ||
+            lower.contains('pollinations') ||
+            lower.contains('free provider') ||
+            lower.contains('provider'));
+
+    if (isSettingsConfig) {
+      _phase = PapyJarvisPhase.thinking;
+      _statusMessage = 'CONFIGURING // OWN SETTINGS';
+      notifyListeners();
+      final settings = SettingsService.instance;
+      final wantsOn = lower.contains('enable') || lower.contains('turn on') || lower.contains('use ') || lower.contains('switch ');
+      final wantsOff = lower.contains('disable') || lower.contains('turn off');
+      String reply;
+
+      if (lower.contains('watchdog')) {
+        await settings.setWatchdogEnabled(wantsOn && !wantsOff);
+        if (settings.watchdogEnabled) {
+          WatchdogService.instance.start();
+          await WatchdogService.instance.healNow(reason: 'settings');
+        } else {
+          WatchdogService.instance.stop();
+        }
+        reply = settings.watchdogEnabled ? 'Self-healing watchdog enabled, sir.' : 'Self-healing watchdog disabled, sir.';
+      } else if (lower.contains('always on') || lower.contains('always-on')) {
+        await settings.setPapyJarvisAlwaysOn(wantsOn && !wantsOff);
+        if (settings.papyjarvisAlwaysOn) {
+          ensureAlwaysOnRunning();
+        } else {
+          stopAlwaysOn();
+        }
+        reply = settings.papyjarvisAlwaysOn ? 'Always-on hands-free listening enabled, sir.' : 'Always-on hands-free listening disabled, sir.';
+      } else if (lower.contains('offline fallback')) {
+        await settings.setOfflineFallbackEnabled(wantsOn && !wantsOff);
+        reply = settings.offlineFallbackEnabled ? 'Offline fallback enabled, sir.' : 'Offline fallback disabled, sir.';
+      } else if (lower.contains('sentry silent') || lower.contains('silent alarm')) {
+        await settings.setSentrySilentAlarm(wantsOn && !wantsOff);
+        reply = settings.sentrySilentAlarm ? 'Sentry silent alarm enabled, sir. Breaches will be recorded without a spoken warning.' : 'Sentry silent alarm disabled, sir.';
+      } else if (lower.contains('telegram alert')) {
+        await settings.setSentryTelegramAlert(wantsOn && !wantsOff);
+        reply = settings.sentryTelegramAlert ? 'Sentry Telegram breach alerts enabled, sir.' : 'Sentry Telegram breach alerts disabled, sir.';
+      } else if (lower.contains('risky action') || lower.contains('confirmation')) {
+        await settings.setConfirmRiskyActions(wantsOn && !wantsOff);
+        reply = settings.confirmRiskyActions ? 'Risky-action confirmation enabled, sir.' : 'Risky-action confirmation disabled, sir.';
+      } else if (lower.contains('neural voice')) {
+        await settings.setUseNeuralVoice(wantsOn && !wantsOff);
+        reply = settings.useNeuralVoice ? 'Neural voice enabled, sir.' : 'Neural voice disabled, sir.';
+      } else if (lower.contains('auto check updates')) {
+        await settings.setAutoCheckUpdates(wantsOn && !wantsOff);
+        reply = settings.autoCheckUpdates ? 'Automatic update checks enabled, sir.' : 'Automatic update checks disabled, sir.';
+      } else if (lower.contains('pollinations') || lower.contains('free provider')) {
+        await settings.setProvider('pollinations');
+        reply = 'Switched to Pollinations, sir. It is free and needs no API key (public, rate-limited).';
+      } else if (lower.contains('provider')) {
+        // Generic provider switch: "use provider deepseek/gemini/openai/openrouter/nvidia/ollama"
+        final known = ['pollinations', 'deepseek', 'openai', 'gemini', 'openrouter', 'nvidia', 'ollama', 'custom'];
+        final match = known.firstWhere((p) => lower.contains(p), orElse: () => '');
+        if (match.isNotEmpty) {
+          await settings.setProvider(match);
+          reply = 'Provider set to $match, sir.';
+        } else {
+          reply = 'Which provider should I use, sir? I can switch to Pollinations, DeepSeek, OpenAI, Gemini, OpenRouter, NVIDIA, Ollama, or custom.';
+        }
+      } else {
+        reply = 'I can configure my own settings like watchdog, always-on listening, offline fallback, Sentry alerts, confirmations, neural voice, updates, and provider. What should I change, sir?';
+      }
+
+      _lastPapyJarvisSpeech = reply;
+      _phase = PapyJarvisPhase.speaking;
+      _statusMessage = 'SETTINGS UPDATED';
+      notifyListeners();
+      await _voice.speak(reply);
+      await _startFollowUpListening();
+      return;
+    }
+
+    // 3e-10. Write/generate code (saved to Downloads). Transparent: generates
+    // code as a file; does NOT rewrite PapyJarvis's installed app binary.
+    final isWriteCode = lower.startsWith('write code') ||
+        lower.startsWith('generate code') ||
+        lower.startsWith('create code') ||
+        lower.startsWith('write a script') ||
+        lower.startsWith('generate a script') ||
+        lower.startsWith('write program');
+    if (isWriteCode) {
+      _phase = PapyJarvisPhase.thinking;
+      _statusMessage = 'CODE SYNTHESIS // GENERATING';
+      notifyListeners();
+      final request = trimmed
+          .replaceFirst(RegExp(r'^(write|generate|create)\s+(code|a\s+script|script|program)\s*(for|to|that)?\s*', caseSensitive: false), '')
+          .trim();
+      final prompt = request.isEmpty ? trimmed : request;
+      final code = await _ai.chat(
+        message: 'Write clean, working code for this request. Return ONLY the code (no markdown fences, no explanation): $prompt',
+      );
+      final ext = lower.contains('python') ? 'py'
+          : lower.contains('javascript') || lower.contains('js') ? 'js'
+          : lower.contains('html') ? 'html'
+          : lower.contains('dart') ? 'dart'
+          : lower.contains('bash') || lower.contains('shell') ? 'sh'
+          : 'txt';
+      final safeName = 'papyjarvis_code_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final res = await PhoneStorageService.instance.createFile(
+        fileName: safeName,
+        content: code,
+        folder: 'Download',
+      );
+      final reply = res['success'] == true
+          ? 'I wrote the code and saved it as $safeName in your Downloads folder, sir. I can generate and save code files, but I cannot rewrite my own installed app binary.'
+          : 'I generated the code, but could not save the file: ${res['message'] ?? 'storage error'}, sir.';
+      _lastPapyJarvisSpeech = reply;
+      _phase = PapyJarvisPhase.speaking;
+      _statusMessage = 'CODE READY';
+      notifyListeners();
+      await _voice.speak(reply);
+      await _startFollowUpListening();
+      return;
+    }
+
     if (isStorageList) {
       _phase = PapyJarvisPhase.thinking;
       _statusMessage = 'STORAGE // QUERYING DIRECTORY';
