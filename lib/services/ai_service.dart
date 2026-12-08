@@ -883,7 +883,7 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
         final fallback = await _postChatCompletion(
           _minimalContextReset(messages),
           settings,
-          _retriedAfterContextReset: true,
+          retriedAfterContextReset: true,
         );
         yield fallback;
         return;
@@ -1411,17 +1411,17 @@ The user is viewing an article or screen on their device and requested an execut
   Future<String> _postChatCompletion(
     List<Map<String, dynamic>> messages,
     SettingsService settings, {
-    bool _retriedAfterContextReset = false,
-    bool _switchedProvider = false,
-    String? _baseUrlOverride,
-    String? _modelOverride,
-    String? _providerOverride,
-    String? _apiKeyOverride,
+    bool retriedAfterContextReset = false,
+    bool switchedProvider = false,
+    String? baseUrlOverride,
+    String? modelOverride,
+    String? providerOverride,
+    String? apiKeyOverride,
   }) async {
-    final baseUrl = (_baseUrlOverride ?? settings.baseUrl).trim();
-    final model = (_modelOverride ?? settings.model).trim();
-    final provider = (_providerOverride ?? settings.provider).trim();
-    final apiKey = (_apiKeyOverride ?? settings.apiKey).trim();
+    final baseUrl = (baseUrlOverride ?? settings.baseUrl).trim();
+    final model = (modelOverride ?? settings.model).trim();
+    final provider = (providerOverride ?? settings.provider).trim();
+    final apiKey = (apiKeyOverride ?? settings.apiKey).trim();
 
     final isLocalBackend = provider == 'ollama' ||
         provider == 'pollinations' ||
@@ -1483,11 +1483,11 @@ The user is viewing an article or screen on their device and requested an execut
     } on TimeoutException {
       throw const AiException('Request timed out after 60s.');
     } catch (e) {
-      if (!_retriedAfterContextReset && _isContextLimitError(e)) {
+      if (!retriedAfterContextReset && _isContextLimitError(e)) {
         return _postChatCompletion(
           _minimalContextReset(messages),
           settings,
-          _retriedAfterContextReset: true,
+          retriedAfterContextReset: true,
         );
       }
       throw AiException('Network error: $e');
@@ -1499,21 +1499,21 @@ The user is viewing an article or screen on their device and requested an execut
           : res.body;
       final err = AiException(snippet, statusCode: res.statusCode);
       // Context too large: reset to a minimal prompt and retry once, fast.
-      if (!_retriedAfterContextReset && _isContextLimitError(err)) {
+      if (!retriedAfterContextReset && _isContextLimitError(err)) {
         return _postChatCompletion(
           _minimalContextReset(messages),
           settings,
-          _retriedAfterContextReset: true,
-          _switchedProvider: _switchedProvider,
-          _baseUrlOverride: _baseUrlOverride,
-          _modelOverride: _modelOverride,
-          _providerOverride: _providerOverride,
-          _apiKeyOverride: _apiKeyOverride,
+          retriedAfterContextReset: true,
+          switchedProvider: switchedProvider,
+          baseUrlOverride: baseUrlOverride,
+          modelOverride: modelOverride,
+          providerOverride: providerOverride,
+          apiKeyOverride: apiKeyOverride,
         );
       }
       // Fast provider fallback for keyless/free setups: if the active free
       // endpoint fails or is constrained, switch to Pollinations (no key/signup).
-      if (!_switchedProvider && !_retriedAfterContextReset) {
+      if (!switchedProvider && !retriedAfterContextReset) {
         final p = provider.toLowerCase();
         final isFree = p == 'pollinations' || p == 'ollama' || baseUrl.contains('pollinations.ai');
         final shouldFallback = isFree || res.statusCode == 429 || res.statusCode == 402 || res.statusCode >= 500;
@@ -1522,12 +1522,12 @@ The user is viewing an article or screen on their device and requested an execut
             return await _postChatCompletion(
               _minimalContextReset(messages),
               settings,
-              _retriedAfterContextReset: true,
-              _switchedProvider: true,
-              _baseUrlOverride: 'https://text.pollinations.ai/openai',
-              _modelOverride: 'openai',
-              _providerOverride: 'pollinations',
-              _apiKeyOverride: '',
+              retriedAfterContextReset: true,
+              switchedProvider: true,
+              baseUrlOverride: 'https://text.pollinations.ai/openai',
+              modelOverride: 'openai',
+              providerOverride: 'pollinations',
+              apiKeyOverride: '',
             );
           } catch (_) {
             // Fall through to original error.
@@ -1562,20 +1562,20 @@ The user is viewing an article or screen on their device and requested an execut
       }
       throw const AiException('Empty assistant message in response.');
     } on AiException catch (e) {
-      if (!_retriedAfterContextReset && _isContextLimitError(e)) {
+      if (!retriedAfterContextReset && _isContextLimitError(e)) {
         return _postChatCompletion(
           _minimalContextReset(messages),
           settings,
-          _retriedAfterContextReset: true,
+          retriedAfterContextReset: true,
         );
       }
       rethrow;
     } catch (e) {
-      if (!_retriedAfterContextReset && _isContextLimitError(e)) {
+      if (!retriedAfterContextReset && _isContextLimitError(e)) {
         return _postChatCompletion(
           _minimalContextReset(messages),
           settings,
-          _retriedAfterContextReset: true,
+          retriedAfterContextReset: true,
         );
       }
       throw AiException('Failed to parse response: $e');
