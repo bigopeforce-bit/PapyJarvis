@@ -1807,7 +1807,7 @@ class PapyJarvisService extends ChangeNotifier {
         reply = settings.autoCheckUpdates ? 'Automatic update checks enabled, sir.' : 'Automatic update checks disabled, sir.';
       } else if (lower.contains('pollinations') || lower.contains('free provider')) {
         await settings.setProvider('pollinations');
-        reply = 'Switched to Pollinations, sir. It is free and needs no API key (public, rate-limited).';
+        reply = 'Switched to Pollinations, sir. It is free and needs no API key and no signup.';
       } else if (lower.contains('provider')) {
         // Generic provider switch: "use provider deepseek/gemini/openai/openrouter/nvidia/ollama"
         final known = ['pollinations', 'deepseek', 'openai', 'gemini', 'openrouter', 'nvidia', 'ollama', 'custom'];

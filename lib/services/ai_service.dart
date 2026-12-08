@@ -635,7 +635,7 @@ class AiService {
     }
     final host = Uri.tryParse(settings.baseUrl)?.host ?? '';
     if (host == 'localhost' || host == '127.0.0.1' || host == '[::1]') return true;
-    // Pollinations free gateway (no key, public, rate-limited).
+    // Pollinations free gateway (no key, no signup).
     if (host.endsWith('pollinations.ai')) return true;
     return false;
   }
