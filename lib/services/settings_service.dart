@@ -49,6 +49,11 @@ class SettingsService extends ChangeNotifier {
   /// Well-known OpenAI-compatible providers.
   static const Map<String, ({String label, String baseUrl, String model})>
   providers = {
+    'pollinations': (
+      label: 'Pollinations (free, no key)',
+      baseUrl: 'https://text.pollinations.ai/openai',
+      model: 'openai',
+    ),
     'deepseek': (
       label: 'DeepSeek',
       baseUrl: 'https://api.deepseek.com/v1',
@@ -82,7 +87,9 @@ class SettingsService extends ChangeNotifier {
     'custom': (label: 'Custom (OpenAI-compatible)', baseUrl: '', model: ''),
   };
 
-  String get provider => _prefs?.getString('ai_provider') ?? 'deepseek';
+  /// Default is Pollinations: free, no signup, no API key (public endpoint,
+  /// may have rate/availability limits).
+  String get provider => _prefs?.getString('ai_provider') ?? 'pollinations';
   Future<void> setProvider(String value) async {
     await _prefs?.setString('ai_provider', value);
     final preset = providers[value];

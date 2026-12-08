@@ -62,7 +62,12 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
   bool get _aiConfigured {
     final baseUrl = _settings.baseUrl.trim();
     if (baseUrl.isEmpty) return false;
-    if (_settings.provider == 'ollama') return true;
+    // Local/free-no-key providers work without an API key.
+    if (_settings.provider == 'ollama' ||
+        _settings.provider == 'pollinations') {
+      return true;
+    }
+    if (baseUrl.contains('pollinations.ai')) return true;
     return _settings.apiKey.trim().isNotEmpty;
   }
 

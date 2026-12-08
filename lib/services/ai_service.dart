@@ -624,12 +624,20 @@ class AiService {
 
   final http.Client _client = http.Client();
 
-  /// True for local backends (Ollama etc.) that accept any/empty API key.
+  /// True for backends that accept an empty/missing API key:
+  /// local Ollama, or public free endpoints (no signup / no key).
   bool get _isLocalBackend {
     final settings = SettingsService.instance;
-    if (settings.provider == 'ollama' || settings.localFirstPrivacyMode) return true;
+    if (settings.provider == 'ollama' ||
+        settings.provider == 'pollinations' ||
+        settings.localFirstPrivacyMode) {
+      return true;
+    }
     final host = Uri.tryParse(settings.baseUrl)?.host ?? '';
-    return host == 'localhost' || host == '127.0.0.1' || host == '[::1]';
+    if (host == 'localhost' || host == '127.0.0.1' || host == '[::1]') return true;
+    // Pollinations free gateway (no key, public, rate-limited).
+    if (host.endsWith('pollinations.ai')) return true;
+    return false;
   }
 
   /// The system prompt that turns a chat model into a UI automation agent.
@@ -816,7 +824,7 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
 
     if (settings.apiKey.isEmpty && !_isLocalBackend) {
       throw const AiException(
-        'No API key configured. Open Settings and add one first.',
+        'No API key configured. Open Settings and add one, or pick the free Pollinations provider (no key needed).',
       );
     }
     if (settings.baseUrl.isEmpty) {
@@ -1269,7 +1277,7 @@ The user is viewing an article or screen on their device and requested an execut
   ) async {
     if (settings.apiKey.isEmpty && !_isLocalBackend) {
       throw const AiException(
-        'No API key configured. Open Settings and add one first.',
+        'No API key configured. Open Settings and add one, or pick the free Pollinations provider (no key needed).',
       );
     }
     if (settings.baseUrl.isEmpty) {
