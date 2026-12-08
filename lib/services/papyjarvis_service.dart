@@ -125,6 +125,20 @@ class PapyJarvisService extends ChangeNotifier {
   bool get isInFollowUp => _isInFollowUp;
   ProactiveSuggestion? _pendingProactiveSuggestion;
   final List<Map<String, String>> _dialogHistory = [];
+  static const int _maxDialogHistoryMessages = 24;
+
+  void _trimDialogHistory() {
+    if (_dialogHistory.length > _maxDialogHistoryMessages) {
+      _dialogHistory.removeRange(0, _dialogHistory.length - _maxDialogHistoryMessages);
+    }
+  }
+
+  void _resetDialogHistoryForContextLimit() {
+    // Fast recovery when model context is limited: keep only the latest exchange.
+    if (_dialogHistory.length > 2) {
+      _dialogHistory.removeRange(0, _dialogHistory.length - 2);
+    }
+  }
 
   bool get isAlwaysOn => SettingsService.instance.papyjarvisAlwaysOn;
   bool get _shouldListenContinuously => isAlwaysOn || _isInPapyJarvisMode;
@@ -2168,6 +2182,7 @@ Mastering the boundless road.
       // Record in conversational history and memory
       _dialogHistory.add({'role': 'user', 'content': trimmed});
       _dialogHistory.add({'role': 'assistant', 'content': answer});
+      _trimDialogHistory();
       unawaited(ConversationalMemoryService.instance.recordTurn(trimmed, answer));
 
       // Immediate hands-free follow-up continuous listening
@@ -2507,6 +2522,7 @@ Mastering the boundless road.
     // Save short-term dialog context
     _dialogHistory.add({'role': 'user', 'content': trimmed});
     _dialogHistory.add({'role': 'assistant', 'content': intent.spoken});
+    _trimDialogHistory();
 
     switch (intent.type) {
       case PapyJarvisIntentType.news:
@@ -3204,7 +3220,16 @@ Mastering the boundless road.
           _phase = PapyJarvisPhase.thinking;
           _statusMessage = 'PROCESSING // NEURAL CORE';
           notifyListeners();
-          chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+          try {
+            chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+          } catch (e) {
+            if (e.toString().toLowerCase().contains('context')) {
+              _resetDialogHistoryForContextLimit();
+              chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+            } else {
+              rethrow;
+            }
+          }
         }
         _lastPapyJarvisSpeech = chatAnswer;
         _phase = PapyJarvisPhase.speaking;

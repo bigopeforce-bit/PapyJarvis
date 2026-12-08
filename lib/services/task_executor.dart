@@ -368,6 +368,16 @@ class TaskExecutor extends ChangeNotifier {
           history: history,
         );
       } on AiException catch (e) {
+        final msg = e.toString().toLowerCase();
+        if (msg.contains('context') || msg.contains('too many tokens') || msg.contains('token limit') || msg.contains('too long')) {
+          if (history.length > 2) {
+            history.removeRange(0, history.length - 2);
+          } else {
+            history.clear();
+          }
+          _log(ChatMessage.system('Context limit hit — reset context and retrying fast.'));
+          continue;
+        }
         _log(ChatMessage.error('AI request failed: $e'));
         return TaskStatus.failed;
       }

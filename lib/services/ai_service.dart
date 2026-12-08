@@ -756,10 +756,10 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
   }) {
     final settings = SettingsService.instance;
     final systemPrompt = buildChatSystemPrompt(message);
-    final messages = <Map<String, String>>[
+    final messages = <Map<String, dynamic>>[
       if (settings.useSystemPrompt)
         {'role': 'system', 'content': systemPrompt},
-      ...history,
+      ...history.map((m) => Map<String, dynamic>.from(m)),
       {
         'role': 'user',
         'content': settings.useSystemPrompt
@@ -810,10 +810,10 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
   }) async* {
     final settings = SettingsService.instance;
     final systemPrompt = buildChatSystemPrompt(message);
-    final messages = <Map<String, String>>[
+    final messages = <Map<String, dynamic>>[
       if (settings.useSystemPrompt)
         {'role': 'system', 'content': systemPrompt},
-      ...history,
+      ...history.map((m) => Map<String, dynamic>.from(m)),
       {
         'role': 'user',
         'content': settings.useSystemPrompt
@@ -821,6 +821,7 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
             : '$systemPrompt\n\n$message',
       },
     ];
+    final effectiveMessages = _trimMessagesForContext(messages);
 
     if (settings.apiKey.isEmpty && !_isLocalBackend) {
       throw const AiException(
@@ -852,7 +853,7 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
 
     final body = jsonEncode({
       'model': settings.model,
-      'messages': messages,
+      'messages': effectiveMessages,
       'temperature': settings.temperature,
       'stream': true,
     });
@@ -876,7 +877,18 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
       final snippet = resBody.length > 300
           ? '${resBody.substring(0, 300)}…'
           : resBody;
-      throw AiException(snippet, statusCode: res.statusCode);
+      final err = AiException(snippet, statusCode: res.statusCode);
+      // Context too large: reset to minimal prompt and fall back to non-streaming once.
+      if (_isContextLimitError(err)) {
+        final fallback = await _postChatCompletion(
+          _minimalContextReset(messages),
+          settings,
+          _retriedAfterContextReset: true,
+        );
+        yield fallback;
+        return;
+      }
+      throw err;
     }
 
     String buffer = '';
@@ -1270,29 +1282,178 @@ The user is viewing an article or screen on their device and requested an execut
     }
   }
 
+  static bool _isContextLimitError(Object e) {
+    final msg = e.toString().toLowerCase();
+    return msg.contains('context_length') ||
+        msg.contains('context length') ||
+        msg.contains('maximum context') ||
+        msg.contains('too many tokens') ||
+        msg.contains('token limit') ||
+        msg.contains('reduce the length') ||
+        msg.contains('prompt is too long') ||
+        msg.contains('request too large') ||
+        msg.contains('content too large') ||
+        msg.contains('exceeds the') ||
+        msg.contains('input too long');
+  }
+
+  static int _messageContentLength(dynamic content) {
+    if (content is String) return content.length;
+    if (content is List) {
+      var n = 0;
+      for (final p in content) {
+        if (p is Map) {
+          n += (p['text']?.toString().length ?? 0);
+          // Images/base64 are large but count as fixed budget.
+          if (p.containsKey('image_url')) n += 1000;
+        } else {
+          n += p.toString().length;
+        }
+      }
+      return n;
+    }
+    return content?.toString().length ?? 0;
+  }
+
+  static List<Map<String, dynamic>> _trimMessagesForContext(
+    List<Map<String, dynamic>> messages, {
+    int maxChars = 24000,
+  }) {
+    // Keep system message(s) + the most recent messages within budget.
+    final system = <Map<String, dynamic>>[];
+    final rest = <Map<String, dynamic>>[];
+    for (final m in messages) {
+      if (m['role'] == 'system') {
+        system.add(m);
+      } else {
+        rest.add(m);
+      }
+    }
+    var total = 0;
+    for (final m in system) {
+      total += _messageContentLength(m['content']);
+    }
+    // Trim oversized system content (keep tail, where instructions usually are).
+    for (var i = 0; i < system.length; i++) {
+      final c = system[i]['content'];
+      if (c is String && c.length > 12000) {
+        system[i] = {...system[i], 'content': c.substring(c.length - 12000)};
+        total = 0;
+        for (final m in system) {
+          total += _messageContentLength(m['content']);
+        }
+      }
+    }
+
+    final kept = <Map<String, dynamic>>[];
+    for (final m in rest.reversed) {
+      final len = _messageContentLength(m['content']);
+      if (kept.isNotEmpty && total + len > maxChars) break;
+      // Keep very large single messages only as a trimmed tail.
+      if (kept.isEmpty && len > maxChars) {
+        final c = m['content'];
+        if (c is String) {
+          kept.insert(0, {...m, 'content': c.substring(c.length - maxChars)});
+          total += maxChars;
+        } else {
+          kept.insert(0, m);
+          total += len;
+        }
+        break;
+      }
+      kept.insert(0, m);
+      total += len;
+    }
+    // Always keep at least the last message.
+    if (kept.isEmpty && rest.isNotEmpty) {
+      final last = rest.last;
+      final c = last['content'];
+      if (c is String && c.length > maxChars) {
+        kept.add({...last, 'content': c.substring(c.length - maxChars)});
+      } else {
+        kept.add(last);
+      }
+    }
+    return [...system, ...kept];
+  }
+
+  static List<Map<String, dynamic>> _minimalContextReset(
+    List<Map<String, dynamic>> messages,
+  ) {
+    final system = messages.where((m) => m['role'] == 'system').toList();
+    Map<String, dynamic>? lastUser;
+    for (final m in messages.reversed) {
+      if (m['role'] == 'user') {
+        lastUser = m;
+        break;
+      }
+    }
+    lastUser ??= messages.isNotEmpty ? messages.last : <String, dynamic>{'role': 'user', 'content': ''};
+    // Trim the last user message aggressively for a fast recovery.
+    final c = lastUser['content'];
+    final trimmedUser = (c is String && c.length > 8000)
+        ? {...lastUser, 'content': c.substring(c.length - 8000)}
+        : lastUser;
+    // Keep only a compact system tail.
+    final compactSystem = <Map<String, dynamic>>[];
+    for (final s in system) {
+      final sc = s['content'];
+      if (sc is String && sc.length > 6000) {
+        compactSystem.add({...s, 'content': sc.substring(sc.length - 6000)});
+      } else {
+        compactSystem.add(s);
+      }
+    }
+    return [...compactSystem, trimmedUser];
+  }
+
   /// Shared request/response plumbing for [complete], [chat], and [completeMultimodal].
   Future<String> _postChatCompletion(
     List<Map<String, dynamic>> messages,
-    SettingsService settings,
-  ) async {
-    if (settings.apiKey.isEmpty && !_isLocalBackend) {
+    SettingsService settings, {
+    bool _retriedAfterContextReset = false,
+    bool _switchedProvider = false,
+    String? _baseUrlOverride,
+    String? _modelOverride,
+    String? _providerOverride,
+    String? _apiKeyOverride,
+  }) async {
+    final baseUrl = (_baseUrlOverride ?? settings.baseUrl).trim();
+    final model = (_modelOverride ?? settings.model).trim();
+    final provider = (_providerOverride ?? settings.provider).trim();
+    final apiKey = (_apiKeyOverride ?? settings.apiKey).trim();
+
+    final isLocalBackend = provider == 'ollama' ||
+        provider == 'pollinations' ||
+        settings.localFirstPrivacyMode ||
+        (() {
+          final host = Uri.tryParse(baseUrl)?.host ?? '';
+          if (host == 'localhost' || host == '127.0.0.1' || host == '[::1]') return true;
+          if (host.endsWith('pollinations.ai')) return true;
+          return false;
+        })();
+
+    if (apiKey.isEmpty && !isLocalBackend) {
       throw const AiException(
         'No API key configured. Open Settings and add one, or pick the free Pollinations provider (no key needed).',
       );
     }
-    if (settings.baseUrl.isEmpty) {
+    if (baseUrl.isEmpty) {
       throw const AiException('No base URL configured.');
     }
-    if (settings.model.isEmpty) {
+    if (model.isEmpty) {
       throw const AiException('No model name configured.');
     }
 
-    final base = settings.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    // Proactive context cap: keep prompts responsive and avoid context-limit errors.
+    final effectiveMessages = _trimMessagesForContext(messages);
+
+    final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$base/chat/completions');
 
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${settings.apiKey}',
+      'Authorization': 'Bearer $apiKey',
       // Some gateways sit behind Cloudflare-style bot protection that
       // rejects non-browser clients by signature (HTTP 403, "error code:
       // 1010"). Presenting a browser-like User-Agent keeps those
@@ -1301,15 +1462,15 @@ The user is viewing an article or screen on their device and requested an execut
           'Mozilla/5.0 (Linux; Android 14) '
           'AppleWebKit/537.36 (KHTML, like Gecko) '
           'Chrome/120.0.0.0 Mobile Safari/537.36',
-      if (settings.provider == 'openrouter') ...{
+      if (provider == 'openrouter') ...{
         'HTTP-Referer': 'https://papyjarvis.local',
         'X-Title': 'PapyJarvis',
       },
     };
 
     final body = jsonEncode({
-      'model': settings.model,
-      'messages': messages,
+      'model': model,
+      'messages': effectiveMessages,
       'temperature': settings.temperature,
       'stream': false,
     });
@@ -1322,6 +1483,13 @@ The user is viewing an article or screen on their device and requested an execut
     } on TimeoutException {
       throw const AiException('Request timed out after 60s.');
     } catch (e) {
+      if (!_retriedAfterContextReset && _isContextLimitError(e)) {
+        return _postChatCompletion(
+          _minimalContextReset(messages),
+          settings,
+          _retriedAfterContextReset: true,
+        );
+      }
       throw AiException('Network error: $e');
     }
 
@@ -1329,7 +1497,44 @@ The user is viewing an article or screen on their device and requested an execut
       final snippet = res.body.length > 300
           ? '${res.body.substring(0, 300)}…'
           : res.body;
-      throw AiException(snippet, statusCode: res.statusCode);
+      final err = AiException(snippet, statusCode: res.statusCode);
+      // Context too large: reset to a minimal prompt and retry once, fast.
+      if (!_retriedAfterContextReset && _isContextLimitError(err)) {
+        return _postChatCompletion(
+          _minimalContextReset(messages),
+          settings,
+          _retriedAfterContextReset: true,
+          _switchedProvider: _switchedProvider,
+          _baseUrlOverride: _baseUrlOverride,
+          _modelOverride: _modelOverride,
+          _providerOverride: _providerOverride,
+          _apiKeyOverride: _apiKeyOverride,
+        );
+      }
+      // Fast provider fallback for keyless/free setups: if the active free
+      // endpoint fails or is constrained, switch to Pollinations (no key/signup).
+      if (!_switchedProvider && !_retriedAfterContextReset) {
+        final p = provider.toLowerCase();
+        final isFree = p == 'pollinations' || p == 'ollama' || baseUrl.contains('pollinations.ai');
+        final shouldFallback = isFree || res.statusCode == 429 || res.statusCode == 402 || res.statusCode >= 500;
+        if (shouldFallback && !(p == 'pollinations' && baseUrl.contains('pollinations.ai'))) {
+          try {
+            return await _postChatCompletion(
+              _minimalContextReset(messages),
+              settings,
+              _retriedAfterContextReset: true,
+              _switchedProvider: true,
+              _baseUrlOverride: 'https://text.pollinations.ai/openai',
+              _modelOverride: 'openai',
+              _providerOverride: 'pollinations',
+              _apiKeyOverride: '',
+            );
+          } catch (_) {
+            // Fall through to original error.
+          }
+        }
+      }
+      throw err;
     }
 
     try {
@@ -1351,15 +1556,28 @@ The user is viewing an article or screen on their device and requested an execut
       // Reasoning models can spend the entire completion budget on hidden
       // reasoning and return empty content with finish_reason == 'length'.
       if (choice?['finish_reason'] == 'length') {
-        throw const AiException(
-          'Model used the whole token budget before replying '
-          '(reasoning model?). Raise Max tokens in Settings.',
-        );
+        // Some providers hit context/length limits here; let the retry handler
+        // reset context quickly when appropriate.
+        throw const AiException('context_length: model hit length/context limit before replying.');
       }
       throw const AiException('Empty assistant message in response.');
-    } on AiException {
+    } on AiException catch (e) {
+      if (!_retriedAfterContextReset && _isContextLimitError(e)) {
+        return _postChatCompletion(
+          _minimalContextReset(messages),
+          settings,
+          _retriedAfterContextReset: true,
+        );
+      }
       rethrow;
     } catch (e) {
+      if (!_retriedAfterContextReset && _isContextLimitError(e)) {
+        return _postChatCompletion(
+          _minimalContextReset(messages),
+          settings,
+          _retriedAfterContextReset: true,
+        );
+      }
       throw AiException('Failed to parse response: $e');
     }
   }
