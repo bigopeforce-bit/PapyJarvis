@@ -41,7 +41,9 @@ jobs:
         run: flutter pub get
 
       - name: Static analysis
-        run: flutter analyze
+        # Errors and warnings stay fatal; infos (e.g. Flutter's
+        # material.dart deprecation sweep) do not fail the build.
+        run: flutter analyze --no-fatal-infos
 
       - name: Tests
         run: flutter test
