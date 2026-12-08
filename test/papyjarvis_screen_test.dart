@@ -69,7 +69,8 @@ void main() {
 
       expect(dump, contains('ELEMENTS:'));
       expect(dump, contains('#0 "Sign in" [Button] @(540,1210) clickable'));
-      expect(dump, contains('#2 [EditText] @(400,300) editable focused hint="Search messages"'));
+      // The hint is the field's label fallback, so it prints as the label.
+      expect(dump, contains('#2 "Search messages" [EditText] @(400,300) editable focused'));
       expect(dump, contains('SCREEN TEXT:'));
       expect(dump, contains('Welcome back'));
       expect(dump, contains('Forgot password?'));
