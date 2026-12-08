@@ -329,9 +329,15 @@ class PapyJarvisService extends ChangeNotifier {
           RegExp(r'\b(?:papy|poppy|pappy|papi)\s+jarvis\b', caseSensitive: false),
           'papyjarvis',
         )
+        // NB: replace the dotted acronym with plain 'jarvis', NOT with
+        // 'papyjarvis' — the regex also matches the 'jarvis' substring
+        // inside 'papyjarvis', and replacing that would corrupt it into
+        // 'papypapyjarvis', which the wake pattern cannot match. Mapping
+        // to 'jarvis' is an identity there, and the pattern below accepts
+        // 'jarvis' as a wake token.
         .replaceAll(
           RegExp(r'j\s*\.?\s*a\s*\.?\s*r\s*\.?\s*v\s*\.?\s*i\s*\.?\s*s\.?', caseSensitive: false),
-          'papyjarvis',
+          'jarvis',
         )
         .replaceAll(RegExp(r'[,;:!?]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -347,7 +353,7 @@ class PapyJarvisService extends ChangeNotifier {
     // "papy" alone is accepted only after a greeting (e.g. "Hey Papy"), so
     // talking about a person named Papy does not wake the assistant.
     final wakePattern = RegExp(
-      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:papyjarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+google)\b',
+      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+google)\b',
       caseSensitive: false,
     );
 

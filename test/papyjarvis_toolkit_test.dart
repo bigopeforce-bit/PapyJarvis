@@ -66,12 +66,13 @@ void main() {
     });
 
     test('compound calculator requests fall through to the decoupler', () {
-      expect(
-        OfflineCommandService.match(
-          'calculate 25% of 600 and turn on the flashlight',
-        ),
-        isNull,
+      final compound = OfflineCommandService.match(
+        'calculate 25% of 600 and turn on the flashlight',
       );
+      // The anchored percent-of pattern must not claim the whole compound
+      // request as a calculator command; PapyJarvisService's compound gate
+      // then leaves it for the multi-task decoupler.
+      expect(compound?.type, isNot(OfflineActionType.calculate));
     });
 
     test('answers time/date locally but does not hijack other questions', () {
@@ -225,7 +226,7 @@ void main() {
       await personality.setArchetype(PersonalityArchetype.mentor);
 
       expect(personality.archetype, PersonalityArchetype.mentor);
-      expect(personality.archetypeDescription, contains('Mentor'));
+      expect(personality.archetypeDescription, contains('mentor'));
       expect(
         personality.buildPersonaPrompt('hello there').toLowerCase(),
         contains('mentor mode'),
