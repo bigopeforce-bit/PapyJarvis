@@ -330,6 +330,24 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sentry (user-armed anti-theft) alert controls. Transparent, on-device.
+  /// When silent alarm is on, Sentry does NOT speak a deterrence phrase on
+  /// breach (it still records the breach and can send a Telegram alert).
+  bool get sentrySilentAlarm =>
+      _prefs?.getBool('papyjarvis_sentry_silent_alarm') ?? false;
+  Future<void> setSentrySilentAlarm(bool value) async {
+    await _prefs?.setBool('papyjarvis_sentry_silent_alarm', value);
+    notifyListeners();
+  }
+
+  /// Whether Sentry sends the breach alert/photo to the paired Telegram chat.
+  bool get sentryTelegramAlert =>
+      _prefs?.getBool('papyjarvis_sentry_telegram_alert') ?? true;
+  Future<void> setSentryTelegramAlert(bool value) async {
+    await _prefs?.setBool('papyjarvis_sentry_telegram_alert', value);
+    notifyListeners();
+  }
+
   DateTime? get lastUpdateCheckAt {
     final raw = _prefs?.getString('papyjarvis_last_update_check');
     return raw == null ? null : DateTime.tryParse(raw);

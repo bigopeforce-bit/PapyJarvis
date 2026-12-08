@@ -97,14 +97,20 @@ class SentryService extends ChangeNotifier {
 
     HapticFeedback.heavyImpact();
 
-    // 1. Imposing vocal deterrence
-    const alertSpeech = 'Security violation detected. Spatial coordinates and facial telemetry logged and dispatched.';
-    unawaited(VoiceService.instance.speak(alertSpeech));
+    final settings = SettingsService.instance;
+
+    // 1. Imposing vocal deterrence (can be silenced by the user; breach is
+    //    still recorded and Telegram alert can still be sent).
+    if (!settings.sentrySilentAlarm) {
+      const alertSpeech =
+          'Security violation detected. Spatial coordinates and facial telemetry logged and dispatched.';
+      unawaited(VoiceService.instance.speak(alertSpeech));
+    }
 
     // 2. Dispatch photo & breach coordinates to connected Telegram terminal
-    final settings = SettingsService.instance;
+    //    (only if the user enabled Telegram alerts for Sentry).
     final ownerChat = settings.telegramOwnerChatId;
-    if (ownerChat.isNotEmpty) {
+    if (settings.sentryTelegramAlert && ownerChat.isNotEmpty) {
       final timeFormatted = DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now());
       final caption = '🚨 *PapyJarvis SENTRY ALERT*\n'
           '⚠️ *Unauthorized Movement Detected!*\n'

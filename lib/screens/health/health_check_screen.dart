@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/app_update_service.dart';
 import '../../services/permission_manager_service.dart';
 import '../../services/settings_service.dart';
+import '../../services/watchdog_service.dart';
 import '../settings/settings_screen.dart';
 import '../updater/app_updates_screen.dart';
 
@@ -236,6 +237,25 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
                       ),
                       value: _settings.autoCheckUpdates,
                       onChanged: (v) => _settings.setAutoCheckUpdates(v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.health_and_safety_outlined),
+                      title: const Text('Self-healing watchdog (silent)'),
+                      subtitle: const Text(
+                        'Periodically keeps PapyJarvis services running (hands-free/mic, Telegram polling, re-arms Sentry only if you armed it). No activity logging or recording.',
+                      ),
+                      value: _settings.watchdogEnabled,
+                      onChanged: (v) async {
+                        await _settings.setWatchdogEnabled(v);
+                        if (v) {
+                          WatchdogService.instance.start();
+                          await WatchdogService.instance.healNow(reason: 'manual');
+                        } else {
+                          WatchdogService.instance.stop();
+                        }
+                        setState(() {});
+                      },
                     ),
                     const Divider(height: 1),
                     ListTile(

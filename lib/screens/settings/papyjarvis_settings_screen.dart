@@ -816,11 +816,34 @@ class _PapyJarvisSettingsScreenState extends State<PapyJarvisSettingsScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Armed watchdog detects unauthorized handling, speaks an imposing security warning, captures a silent front-camera snapshot, and immediately transmits the photo to your paired Telegram terminal.',
+              'Armed (by you) watchdog: detects unauthorized handling/motion, records a front-camera breach snapshot, and can alert. It only runs when you arm it. Transparent controls below — no unlock/PIN/app-open monitoring and no daily activity logging.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 height: 1.4,
               ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Silent alarm (no spoken warning)'),
+              subtitle: const Text('Breach is still recorded; Telegram alert can still send.'),
+              value: _settings.sentrySilentAlarm,
+              onChanged: (v) async {
+                await _settings.setSentrySilentAlarm(v);
+                if (mounted) setState(() {});
+              },
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Send Telegram breach alert'),
+              subtitle: const Text('Sends the intruder snapshot/caption to your paired chat.'),
+              value: _settings.sentryTelegramAlert,
+              onChanged: (v) async {
+                await _settings.setSentryTelegramAlert(v);
+                if (mounted) setState(() {});
+              },
             ),
             const SizedBox(height: 12),
             Container(
