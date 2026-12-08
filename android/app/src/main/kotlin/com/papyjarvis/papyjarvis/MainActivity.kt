@@ -911,10 +911,11 @@ class MainActivity : FlutterActivity() {
 
                     "typeText" -> {
                         val text = call.argument<String>("text") ?: ""
+                        val target = call.argument<String>("target")
                         if (service == null) {
                             result.error("SERVICE_OFF", "Accessibility service is not enabled", null)
                         } else {
-                            result.success(service.typeText(text))
+                            result.success(service.typeText(text, target))
                         }
                     }
 

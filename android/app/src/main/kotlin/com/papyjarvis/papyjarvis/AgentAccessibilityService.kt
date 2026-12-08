@@ -13,6 +13,7 @@ import android.util.Base64
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 
@@ -166,25 +167,37 @@ class AgentAccessibilityService : AccessibilityService() {
      */
     fun dumpScreen(): List<Map<String, Any>> {
         val self = packageName
+        val roots = mutableListOf<AccessibilityNodeInfo>()
+        val seenRoots = mutableSetOf<String>()
 
-        val active = rootInActiveWindow
-        if (active != null && active.packageName != self) {
-            return traverseAll(listOf(active))
+        fun addRoot(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            val pkg = node.packageName?.toString().orEmpty()
+            if (pkg == self || pkg.isEmpty()) return
+            val bounds = Rect().also { node.getBoundsInScreen(it) }
+            val key = "$pkg|${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}|${node.className}"
+            if (seenRoots.add(key)) roots.add(node)
         }
 
-        val wins = try {
-            windows?.toList() ?: emptyList()
+        // Foreground window first (dialogs/sheets surface here), then every
+        // other foreign window except the IME (split-screen second app,
+        // floating panels). Our own windows are never dumped unless there
+        // is nothing else — the agent must not read its own transcript.
+        addRoot(rootInActiveWindow)
+        try {
+            for (window in windows.orEmpty()) {
+                if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+                addRoot(window.root)
+            }
         } catch (_: Exception) {
-            emptyList() // windows may throw SecurityException on some OEM builds.
+            // windows may throw SecurityException on some OEM builds.
         }
 
-        val foreign = wins.mapNotNull { it.root }
-            .filter { it.packageName != self }
-        val focused = wins.firstOrNull { it.isActive || it.isFocused }?.root
-            ?.takeIf { it.packageName != self }
-
-        val chosen = focused ?: foreign.firstOrNull() ?: active
-        return if (chosen != null) traverseAll(listOf(chosen)) else emptyList()
+        if (roots.isEmpty()) {
+            val active = rootInActiveWindow
+            return if (active != null) traverseAll(listOf(active)) else emptyList()
+        }
+        return traverseAll(roots)
     }
 
     private fun traverseAll(
@@ -193,61 +206,116 @@ class AgentAccessibilityService : AccessibilityService() {
         val out = mutableListOf<Map<String, Any>>()
         var index = 0
         for (root in roots) {
-            index = traverse(root, index, out)
+            val chunk = mutableListOf<Map<String, Any>>()
+            traverse(root, chunk, ancestorClickable = false)
+            // Stable visual reading order (top-to-bottom, left-to-right)
+            // within each window, then assign indices over that order so
+            // the LLM sees elements in the order a person would scan them.
+            val sorted = chunk.sortedWith(
+                compareBy<Map<String, Any>> { it["top"] as Int }
+                    .thenBy { it["left"] as Int }
+            )
+            for (entry in sorted) {
+                @Suppress("UNCHECKED_CAST")
+                (entry as MutableMap<String, Any>)["index"] = index++
+                out.add(entry)
+            }
         }
         return out
     }
+
     private fun traverse(
         node: AccessibilityNodeInfo?,
-        startIndex: Int,
-        out: MutableList<Map<String, Any>>
-    ): Int {
-        if (node == null) return startIndex
-        var index = startIndex
+        out: MutableList<Map<String, Any>>,
+        ancestorClickable: Boolean
+    ) {
+        if (node == null) return
 
         val rect = Rect()
         node.getBoundsInScreen(rect)
+        // Clip to the physical display: partially off-screen nodes are
+        // emitted with their VISIBLE bounds/center (never an off-screen
+        // tap point), and fully off-screen ones are dropped entirely.
+        val displayW = resources.displayMetrics.widthPixels
+        val displayH = resources.displayMetrics.heightPixels
+        val visible = Rect(rect)
+        val onScreen = visible.intersect(0, 0, displayW, displayH) &&
+            visible.width() > 0 && visible.height() > 0
 
-        val text = node.text?.toString().orEmpty()
+        var text = node.text?.toString().orEmpty()
         val desc = node.contentDescription?.toString().orEmpty()
         val className = node.className?.toString().orEmpty()
         val viewId = node.viewIdResourceName.orEmpty()
+        val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            node.hintText?.toString().orEmpty()
+        } else {
+            ""
+        }
 
+        // A tap generally lands on the clickable ANCESTOR (rows/buttons
+        // whose label lives in a child TextView). Propagate clickability
+        // down the tree so the labelled child itself is reported as the
+        // tappable element, and borrow the first descendant label for
+        // interactive containers that carry no text of their own.
+        val effectiveClickable = node.isClickable || ancestorClickable
         val interactive =
-            node.isClickable || node.isEditable || node.isScrollable ||
+            effectiveClickable || node.isEditable || node.isScrollable ||
                 node.isCheckable || node.isLongClickable
         val hasLabel = text.isNotBlank() || desc.isNotBlank()
-        val onScreen = rect.width() > 0 && rect.height() > 0
+
+        if (interactive && text.isBlank() && desc.isBlank()) {
+            val inherited = findFirstLabel(node, depth = 0)
+            if (inherited.isNotBlank()) text = inherited
+        }
 
         if (node.isVisibleToUser && onScreen && (interactive || hasLabel)) {
             out.add(
                 hashMapOf(
-                    "index" to index,
+                    "index" to 0, // reassigned in visual order by traverseAll
                     "text" to text,
                     "contentDescription" to desc,
                     "className" to className,
                     "viewId" to viewId,
-                    "isClickable" to node.isClickable,
+                    "packageName" to node.packageName?.toString().orEmpty(),
+                    "hintText" to hint,
+                    "isClickable" to effectiveClickable,
                     "isEditable" to node.isEditable,
                     "isScrollable" to node.isScrollable,
                     "isCheckable" to node.isCheckable,
+                    "isLongClickable" to node.isLongClickable,
                     "isEnabled" to node.isEnabled,
-                    "left" to rect.left,
-                    "top" to rect.top,
-                    "right" to rect.right,
-                    "bottom" to rect.bottom,
-                    "centerX" to rect.centerX(),
-                    "centerY" to rect.centerY()
+                    "isFocused" to node.isFocused,
+                    "isSelected" to node.isSelected,
+                    "isChecked" to node.isChecked,
+                    "left" to visible.left,
+                    "top" to visible.top,
+                    "right" to visible.right,
+                    "bottom" to visible.bottom,
+                    "centerX" to visible.centerX(),
+                    "centerY" to visible.centerY()
                 )
             )
-            index++
         }
 
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            index = traverse(child, index, out)
+            traverse(child, out, effectiveClickable)
         }
-        return index
+    }
+
+    /** First non-blank text/contentDescription in [node]'s subtree. */
+    private fun findFirstLabel(node: AccessibilityNodeInfo, depth: Int): String {
+        if (depth > 5) return ""
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val own = child.text?.toString().orEmpty().ifBlank {
+                child.contentDescription?.toString().orEmpty()
+            }
+            if (own.isNotBlank()) return own
+            val deeper = findFirstLabel(child, depth + 1)
+            if (deeper.isNotBlank()) return deeper
+        }
+        return ""
     }
 
     // ------------------------------------------------------------------
@@ -289,7 +357,7 @@ class AgentAccessibilityService : AccessibilityService() {
         val vertical =
             direction.lowercase() == "down" || direction.lowercase() == "up"
 
-        val scrollable = findFirstScrollable(rootInActiveWindow)
+        val scrollable = findBestScrollable(rootInActiveWindow)
         if (scrollable != null) {
             val action = if (forward) {
                 AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
@@ -339,27 +407,67 @@ class AgentAccessibilityService : AccessibilityService() {
         if (!accepted) result.success(false)
     }
 
-    private fun findFirstScrollable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+    /**
+     * The scrollable node with the largest VISIBLE area. Depth-first first
+     * match often hits a horizontal chip/carousel strip above the main
+     * list; the biggest region is the one the user actually reads.
+     */
+    private fun findBestScrollable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
         if (node == null) return null
-        if (node.isScrollable && node.isVisibleToUser) return node
-        for (i in 0 until node.childCount) {
-            val found = findFirstScrollable(node.getChild(i))
-            if (found != null) return found
+        val displayW = resources.displayMetrics.widthPixels
+        val displayH = resources.displayMetrics.heightPixels
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+
+        fun visit(current: AccessibilityNodeInfo?) {
+            if (current == null) return
+            if (current.isScrollable && current.isVisibleToUser) {
+                val bounds = Rect().also { current.getBoundsInScreen(it) }
+                val visible = Rect(bounds)
+                if (visible.intersect(0, 0, displayW, displayH)) {
+                    val area = visible.width().toLong() * visible.height().toLong()
+                    if (area > bestArea) {
+                        bestArea = area
+                        best = current
+                    }
+                }
+            }
+            for (i in 0 until current.childCount) visit(current.getChild(i))
         }
-        return null
+
+        visit(node)
+        return best
     }
     // ------------------------------------------------------------------
     // Text input
     // ------------------------------------------------------------------
 
     /**
-     * Sets [text] into the currently focused editable node, or the first
-     * editable node found on screen. Returns false when no input exists.
+     * Sets [text] into an editable node: the one matching [targetHint]
+     * (hint/text/contentDescription) when given, else the currently
+     * focused editable, else the first editable on screen. Returns false
+     * when no input exists.
      */
-    fun typeText(text: String): Boolean {
+    fun typeText(text: String, targetHint: String? = null): Boolean {
         val root = rootInActiveWindow ?: return false
-        var target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (target == null || !target.isEditable) {
+        var target: AccessibilityNodeInfo? = null
+
+        if (!targetHint.isNullOrBlank()) {
+            val query = targetHint.trim().lowercase()
+            val editables = mutableListOf<AccessibilityNodeInfo>()
+            collectEditables(root, editables)
+            target = editables.firstOrNull { editable ->
+                val hint = editable.hintText?.toString().orEmpty().lowercase()
+                val current = editable.text?.toString().orEmpty().lowercase()
+                val desc = editable.contentDescription?.toString().orEmpty().lowercase()
+                hint.contains(query) || current.contains(query) || desc.contains(query)
+            }
+        }
+        if (target == null) {
+            target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?.takeIf { it.isEditable }
+        }
+        if (target == null) {
             target = findFirstEditable(root)
         }
         if (target == null) return false
@@ -372,6 +480,15 @@ class AgentAccessibilityService : AccessibilityService() {
             )
         }
         return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    private fun collectEditables(
+        node: AccessibilityNodeInfo?,
+        out: MutableList<AccessibilityNodeInfo>
+    ) {
+        if (node == null) return
+        if (node.isEditable && node.isVisibleToUser && node.isEnabled) out.add(node)
+        for (i in 0 until node.childCount) collectEditables(node.getChild(i), out)
     }
 
     private fun findFirstEditable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {

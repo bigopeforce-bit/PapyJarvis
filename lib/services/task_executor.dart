@@ -354,7 +354,9 @@ class TaskExecutor extends ChangeNotifier {
       }
 
       final fullDump = _automation.formatNodes(nodes);
-      _recovery.recordScreen(fullDump);
+      // Fingerprint ignores coordinates, so a ticking clock or a shifting
+      // layout animation does not defeat stuck-screen detection.
+      _recovery.recordScreen(_automation.fingerprint(nodes));
       final description = fullDump;
 
       // --- Think ---
@@ -437,7 +439,13 @@ class TaskExecutor extends ChangeNotifier {
       switch (step.action) {
         case TaskStep.actionClickText:
           final text = step.stringParam('text') ?? '';
-          return await _automation.clickText(text, nodes: nodes);
+          // Re-dump right before tapping: labels/coords from the observe
+          // phase may already be stale after the LLM round-trip.
+          final fresh = await _automation.dumpScreen();
+          return await _automation.clickText(
+            text,
+            nodes: fresh.isNotEmpty ? fresh : nodes,
+          );
         case TaskStep.actionClickAt:
           final x = step.intParam('x');
           final y = step.intParam('y');
@@ -446,7 +454,10 @@ class TaskExecutor extends ChangeNotifier {
         case TaskStep.actionTypeText:
           final text = step.stringParam('text');
           if (text == null) return false;
-          return await _automation.typeText(text);
+          final target = step.stringParam('target') ??
+              step.stringParam('hint') ??
+              step.stringParam('label');
+          return await _automation.typeText(text, target: target);
         case TaskStep.actionPressEnter:
           return await _automation.pressEnter();
         case TaskStep.actionScroll:

@@ -52,19 +52,26 @@ class ScreenAutomationService {
   // Screen reading
   // ------------------------------------------------------------------
 
-  /// Dumps the current accessibility tree. Returns an empty list when the
-  /// service is off or the screen is locked.
+  /// Dumps the current accessibility tree (all foreign windows, visible
+  /// bounds only). Returns an empty list when the service is off, the
+  /// screen is locked, or the channel call fails mid-transition — callers
+  /// treat that as "screen not readable yet" and retry next round.
   Future<List<ScreenNode>> dumpScreen() async {
-    final raw = await _channel.invokeListMethod<dynamic>('dumpScreen');
-    if (raw == null) {
+    try {
+      final raw = await _channel.invokeListMethod<dynamic>('dumpScreen');
+      if (raw == null) {
+        _lastNodes = const [];
+        return _lastNodes;
+      }
+      _lastNodes = raw
+          .whereType<Map>()
+          .map((m) => ScreenNode.fromMap(m))
+          .toList(growable: false);
+      return _lastNodes;
+    } catch (_) {
       _lastNodes = const [];
       return _lastNodes;
     }
-    _lastNodes = raw
-        .whereType<Map>()
-        .map((m) => ScreenNode.fromMap(m))
-        .toList(growable: false);
-    return _lastNodes;
   }
 
   /// Base64-encoded PNG of the screen (Android 11+). Null on failure.
@@ -86,15 +93,21 @@ class ScreenAutomationService {
   Future<bool> clickNode(ScreenNode node) =>
       clickAt(node.centerX, node.centerY);
 
-  /// Finds a node by label within [nodes] (or the last dump) and taps its
-  /// center. Exact matches win over partial matches. Also supports matching
-  /// by node index (e.g. "#3", "[3]", "#3 \"Sign in\"") and cleans wrapping quotes.
-  Future<bool> clickText(String text, {List<ScreenNode>? nodes}) async {
-    final pool = nodes ?? _lastNodes;
-    var q = text.trim();
-    if (q.isEmpty || pool.isEmpty) return false;
+  /// Pure target selection for [clickText] (unit-testable without a
+  /// device). Priority, best first:
+  /// 1. explicit node index ("#3", "[3]", "#3 \"Sign in\"") when enabled,
+  /// 2. exact label on an interactive node,
+  /// 3. exact label on any node,
+  /// 4. partial label on an interactive node,
+  /// 5. partial label on any node,
+  /// 6. view-id tail match.
+  /// Disabled nodes are never selected. Wrapping quotes/brackets and
+  /// class prefixes like "(Button) Search" are stripped first.
+  static ScreenNode? resolveClickTarget(String rawText, List<ScreenNode> pool) {
+    var q = rawText.trim();
+    if (q.isEmpty || pool.isEmpty) return null;
 
-    // 1. Check if model targeted by node index: e.g. "#3", "[3]", "#3 \"Sign in\"" or "3"
+    // 1. Node-index targeting: e.g. "#3", "[3]", "#3 \"Sign in\"" or "3"
     final indexMatch =
         RegExp(r'^(?:#|\[)?(\d+)(?:\])?(?:\s+["\x27]?([^"\x27]+)["\x27]?)?$').firstMatch(q);
     if (indexMatch != null) {
@@ -102,7 +115,8 @@ class ScreenAutomationService {
       if (idx != null) {
         for (final n in pool) {
           if (n.index == idx) {
-            return clickNode(n);
+            if (n.isEnabled) return n;
+            break; // targeted a disabled element: fall through to label
           }
         }
       }
@@ -119,22 +133,45 @@ class ScreenAutomationService {
         .replaceAll(RegExp(r'^["\x27\[\(]+|["\x27\]\)]+$'), '')
         .trim()
         .toLowerCase();
-    if (q.isEmpty) return false;
+    if (q.isEmpty) return null;
 
-    ScreenNode? exact;
-    ScreenNode? partial;
+    ScreenNode? exactInteractive;
+    ScreenNode? exactAny;
+    ScreenNode? partialInteractive;
+    ScreenNode? partialAny;
+    ScreenNode? viewIdMatch;
     for (final n in pool) {
       if (!n.isEnabled) continue;
       final label = n.label.toLowerCase();
-      if (label == q && (n.isClickable || n.isCheckable)) {
-        exact ??= n;
-      } else if (label == q) {
-        exact ??= n;
+      if (label == q) {
+        if (n.isInteractive) {
+          exactInteractive ??= n;
+        } else {
+          exactAny ??= n;
+        }
+      } else if (label.isNotEmpty && label.contains(q)) {
+        if (n.isInteractive) {
+          partialInteractive ??= n;
+        } else {
+          partialAny ??= n;
+        }
       } else if (n.matches(q)) {
-        partial ??= n;
+        // matches() here can only be the view-id tail (label cases are
+        // handled above), so it ranks below every label match.
+        viewIdMatch ??= n;
       }
     }
-    final target = exact ?? partial;
+    return exactInteractive ??
+        exactAny ??
+        partialInteractive ??
+        partialAny ??
+        viewIdMatch;
+  }
+
+  /// Finds a node by label within [nodes] (or the last dump) and taps its
+  /// center. See [resolveClickTarget] for the matching priority.
+  Future<bool> clickText(String text, {List<ScreenNode>? nodes}) async {
+    final target = resolveClickTarget(text, nodes ?? _lastNodes);
     if (target == null) return false;
     return clickNode(target);
   }
@@ -159,8 +196,14 @@ class ScreenAutomationService {
       await _channel.invokeMethod<bool>('scroll', {'direction': direction}) ??
       false;
 
-  Future<bool> typeText(String text) async =>
-      await _channel.invokeMethod<bool>('typeText', {'text': text}) ?? false;
+  /// Types into the editable matching [target] (hint/label/text) when
+  /// given, else the focused editable, else the first editable on screen.
+  Future<bool> typeText(String text, {String? target}) async =>
+      await _channel.invokeMethod<bool>('typeText', {
+            'text': text,
+            'target': target,
+          }) ??
+          false;
 
   Future<bool> pressKey(String key) async =>
       await _channel.invokeMethod<bool>('pressKey', {'key': key}) ?? false;
@@ -178,32 +221,114 @@ class ScreenAutomationService {
   static String _cleanLabel(String value) =>
       value.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-  /// Compacts a raw node list into a text dump for the LLM.
+  /// Stable fingerprint of what is on screen: classes + labels in dump
+  /// order, ignoring coordinates. Used for stuck-screen detection — a
+  /// status-bar clock ticking must not count as "the screen changed".
+  String fingerprint(List<ScreenNode> nodes) {
+    final parts = <String>[];
+    for (final n in nodes) {
+      if (!n.hasLabel && !n.isInteractive) continue;
+      parts.add('${n.shortClass}:${_cleanLabel(n.label).toLowerCase()}');
+    }
+    return parts.join('|');
+  }
+
+  /// Renders the screen for the LLM in two sections per window:
   ///
-  /// Line format:
-  /// `#3 "Sign in" [Button] @(540,1210) clickable`
+  /// ```
+  /// ELEMENTS:
+  /// #3 "Sign in" [Button] @(540,1210) clickable
+  /// #7 [EditText] @(400,300) editable focused hint="Search messages"
+  /// SCREEN TEXT:
+  /// Welcome back
+  /// Forgot password?
+  /// ```
   ///
-  /// Nodes without any label are kept only when they are interactive
-  /// (so the model can still target them by coordinates).
+  /// ELEMENTS are the actionable controls (full detail); SCREEN TEXT is
+  /// every other readable text on screen, deduplicated, with no
+  /// coordinates — all content is preserved, nothing is capped, but
+  /// read-only text costs a fraction of the tokens it used to. Identical
+  /// interactive duplicates (same label/center/class, common with
+  /// parent+child nodes) are emitted once. With several foreground
+  /// packages (split-screen/dialogs), each gets a `WINDOW <pkg>:` header.
   String formatNodes(List<ScreenNode> nodes) {
     final kept = nodes.where((n) => n.hasLabel || n.isInteractive).toList();
     if (kept.isEmpty) return '(screen is empty or not readable)';
 
-    final buffer = StringBuffer();
+    final packageOrder = <String>[];
     for (final n in kept) {
-      buffer.write('#${n.index} ');
-      if (n.hasLabel) buffer.write('"${_cleanLabel(n.label)}" ');
-      buffer.write('[${n.shortClass}] ');
-      buffer.write('@(${n.centerX},${n.centerY})');
-      final flags = <String>[
-        if (n.isClickable) 'clickable',
-        if (n.isEditable) 'editable',
-        if (n.isScrollable) 'scrollable',
-        if (n.isCheckable) 'checkable',
-        if (!n.isEnabled) 'disabled',
-      ];
-      if (flags.isNotEmpty) buffer.write(' ${flags.join(' ')}');
-      buffer.writeln();
+      if (!packageOrder.contains(n.packageName)) {
+        packageOrder.add(n.packageName);
+      }
+    }
+    final multiWindow = packageOrder.length > 1;
+
+    final buffer = StringBuffer();
+
+    void writeGroup(List<ScreenNode> group) {
+      final seenInteractive = <String>{};
+      final interactive = <ScreenNode>[];
+      final interactiveLabels = <String>{};
+      for (final n in group) {
+        if (!n.isInteractive) continue;
+        final clean = _cleanLabel(n.label);
+        final key = '${clean.toLowerCase()}|${n.centerX},${n.centerY}|${n.shortClass}';
+        if (seenInteractive.add(key)) {
+          interactive.add(n);
+          if (clean.isNotEmpty) interactiveLabels.add(clean.toLowerCase());
+        }
+      }
+
+      if (interactive.isNotEmpty) {
+        buffer.writeln('ELEMENTS:');
+        for (final n in interactive) {
+          buffer.write('#${n.index} ');
+          if (n.hasLabel) buffer.write('"${_cleanLabel(n.label)}" ');
+          buffer.write('[${n.shortClass}] ');
+          buffer.write('@(${n.centerX},${n.centerY})');
+          final flags = <String>[
+            if (n.isClickable) 'clickable',
+            if (n.isEditable) 'editable',
+            if (n.isScrollable) 'scrollable',
+            if (n.isCheckable) 'checkable',
+            if (n.isChecked) 'checked',
+            if (n.isSelected) 'selected',
+            if (n.isFocused) 'focused',
+            if (n.isLongClickable) 'long-press',
+            if (!n.isEnabled) 'disabled',
+          ];
+          if (flags.isNotEmpty) buffer.write(' ${flags.join(' ')}');
+          final hint = _cleanLabel(n.hintText);
+          if (hint.isNotEmpty && hint.toLowerCase() != _cleanLabel(n.label).toLowerCase()) {
+            buffer.write(' hint="$hint"');
+          }
+          buffer.writeln();
+        }
+      }
+
+      final seenText = <String>{...interactiveLabels};
+      final texts = <String>[];
+      for (final n in group) {
+        if (n.isInteractive || !n.hasLabel) continue;
+        final clean = _cleanLabel(n.label);
+        if (clean.isEmpty) continue;
+        if (seenText.add(clean.toLowerCase())) texts.add(clean);
+      }
+      if (texts.isNotEmpty) {
+        buffer.writeln('SCREEN TEXT:');
+        for (final t in texts) {
+          buffer.writeln(t);
+        }
+      }
+    }
+
+    if (multiWindow) {
+      for (final pkg in packageOrder) {
+        buffer.writeln('WINDOW ${pkg.isEmpty ? 'unknown' : pkg}:');
+        writeGroup(kept.where((n) => n.packageName == pkg).toList());
+      }
+    } else {
+      writeGroup(kept);
     }
     return buffer.toString().trimRight();
   }

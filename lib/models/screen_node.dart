@@ -11,6 +11,12 @@ class ScreenNode {
   final bool isScrollable;
   final bool isCheckable;
   final bool isEnabled;
+  final bool isLongClickable;
+  final bool isFocused;
+  final bool isSelected;
+  final bool isChecked;
+  final String packageName;
+  final String hintText;
   final int left;
   final int top;
   final int right;
@@ -29,6 +35,12 @@ class ScreenNode {
     required this.isScrollable,
     required this.isCheckable,
     required this.isEnabled,
+    this.isLongClickable = false,
+    this.isFocused = false,
+    this.isSelected = false,
+    this.isChecked = false,
+    this.packageName = '',
+    this.hintText = '',
     required this.left,
     required this.top,
     required this.right,
@@ -52,6 +64,12 @@ class ScreenNode {
       isScrollable: asBool(map['isScrollable']),
       isCheckable: asBool(map['isCheckable']),
       isEnabled: asBool(map['isEnabled']),
+      isLongClickable: asBool(map['isLongClickable']),
+      isFocused: asBool(map['isFocused']),
+      isSelected: asBool(map['isSelected']),
+      isChecked: asBool(map['isChecked']),
+      packageName: asStr(map['packageName']),
+      hintText: asStr(map['hintText']),
       left: asInt(map['left']),
       top: asInt(map['top']),
       right: asInt(map['right']),
@@ -61,13 +79,19 @@ class ScreenNode {
     );
   }
 
-  /// Best human-readable label for this node.
-  String get label => text.isNotEmpty ? text : contentDescription;
+  /// Best human-readable label for this node. Input fields often carry
+  /// only a hint (placeholder), which identifies them to the model.
+  String get label =>
+      text.isNotEmpty ? text : (contentDescription.isNotEmpty ? contentDescription : hintText);
 
   bool get hasLabel => label.isNotEmpty;
 
   bool get isInteractive =>
-      isClickable || isEditable || isScrollable || isCheckable;
+      isClickable ||
+      isEditable ||
+      isScrollable ||
+      isCheckable ||
+      isLongClickable;
 
   /// Short class name without the package prefix, e.g. `EditText`.
   String get shortClass {
@@ -85,7 +109,8 @@ class ScreenNode {
       return true;
     }
     if (text.toLowerCase().contains(q) ||
-        contentDescription.toLowerCase().contains(q)) {
+        contentDescription.toLowerCase().contains(q) ||
+        hintText.toLowerCase().contains(q)) {
       return true;
     }
     if (viewId.isNotEmpty && viewId.toLowerCase().endsWith(q)) return true;
