@@ -322,7 +322,7 @@ class OfflineCommandService {
   static String? _extractExpression(String lower) {
     var text = lower.trim();
     text = text.replaceAll(
-      RegExp(r'^(calculate|compute|what is|what\'s|how much is)\s+'),
+      RegExp(r"^(calculate|compute|what is|what's|how much is)\s+"),
       '',
     );
     text = text
