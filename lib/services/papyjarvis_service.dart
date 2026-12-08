@@ -502,6 +502,54 @@ class PapyJarvisService extends ChangeNotifier {
     _standDown();
   }
 
+  /// Runs safe, transparent self-setup (PapyJarvis-owned settings only).
+  /// Returns a spoken/status report. Never enables covert monitoring.
+  Future<String> runSelfSetup() async {
+    final settings = SettingsService.instance;
+    final changes = <String>[];
+
+    if (!settings.watchdogEnabled) {
+      await settings.setWatchdogEnabled(true);
+      WatchdogService.instance.start();
+      changes.add('watchdog enabled');
+    } else {
+      WatchdogService.instance.start();
+    }
+    if (!settings.offlineFallbackEnabled) {
+      await settings.setOfflineFallbackEnabled(true);
+      changes.add('offline fallback enabled');
+    }
+    if (!settings.papyjarvisAlwaysOn) {
+      await settings.setPapyJarvisAlwaysOn(true);
+      ensureAlwaysOnRunning();
+      changes.add('always-on listening enabled');
+    } else {
+      ensureAlwaysOnRunning();
+    }
+    final hasKey = settings.apiKey.trim().isNotEmpty;
+    final isKeylessProvider =
+        settings.provider == 'pollinations' || settings.provider == 'ollama';
+    if (!hasKey && !isKeylessProvider) {
+      await settings.setProvider('pollinations');
+      changes.add('switched to free Pollinations provider (no key)');
+    }
+    await WatchdogService.instance.healNow(reason: 'self-setup');
+
+    final acc = await _automation.isServiceEnabled();
+    final report = StringBuffer()
+      ..write('Self-setup complete, sir. ')
+      ..write(changes.isEmpty
+          ? 'Your core settings were already healthy. '
+          : 'I configured: ${changes.join(', ')}. ')
+      ..write(acc
+          ? 'Accessibility is active. '
+          : 'Accessibility is not enabled yet — open Health Check to fix it. ')
+      ..write('Provider: ${settings.provider}, model: ${settings.model}. ')
+      ..write(
+          'I can only configure my own PapyJarvis settings and routines; I cannot rewrite my installed app code.');
+    return report.toString();
+  }
+
   /// Autonomously speaks a proactive question and opens a hands-free confirmation listening window.
   Future<void> proactivelySpeakAndAwaitConfirmation(ProactiveSuggestion suggestion) async {
     // If PapyJarvis is currently busy in execution, do not interrupt
@@ -1663,46 +1711,9 @@ class PapyJarvisService extends ChangeNotifier {
       _statusMessage = 'SELF-SETUP // CONFIGURING';
       notifyListeners();
 
-      final settings = SettingsService.instance;
-      final changes = <String>[];
+      final report = await runSelfSetup();
 
-      // Safe recommended defaults (transparent). Never enables covert monitoring.
-      if (!settings.watchdogEnabled) {
-        await settings.setWatchdogEnabled(true);
-        WatchdogService.instance.start();
-        changes.add('watchdog enabled');
-      } else {
-        WatchdogService.instance.start();
-      }
-      if (!settings.offlineFallbackEnabled) {
-        await settings.setOfflineFallbackEnabled(true);
-        changes.add('offline fallback enabled');
-      }
-      if (!settings.papyjarvisAlwaysOn) {
-        await settings.setPapyJarvisAlwaysOn(true);
-        ensureAlwaysOnRunning();
-        changes.add('always-on listening enabled');
-      } else {
-        ensureAlwaysOnRunning();
-      }
-      // Use free no-key provider only when no API key is configured.
-      final hasKey = settings.apiKey.trim().isNotEmpty;
-      final isKeylessProvider = settings.provider == 'pollinations' || settings.provider == 'ollama';
-      if (!hasKey && !isKeylessProvider) {
-        await settings.setProvider('pollinations');
-        changes.add('switched to free Pollinations provider (no key)');
-      }
-      await WatchdogService.instance.healNow(reason: 'self-setup');
-
-      final acc = await _automation.isServiceEnabled();
-      final report = StringBuffer()
-        ..write('Self-setup complete, sir. ')
-        ..write(changes.isEmpty ? 'Your core settings were already healthy. ' : 'I configured: ${changes.join(', ')}. ')
-        ..write(acc ? 'Accessibility is active. ' : 'Accessibility is not enabled yet — open Health Check to fix it. ')
-        ..write('Provider: ${settings.provider}, model: ${settings.model}. ')
-        ..write('I can only configure my own PapyJarvis settings and routines; I cannot rewrite my installed app code.');
-
-      _lastPapyJarvisSpeech = report.toString();
+      _lastPapyJarvisSpeech = report;
       _phase = PapyJarvisPhase.speaking;
       _statusMessage = 'SELF-SETUP COMPLETE';
       notifyListeners();

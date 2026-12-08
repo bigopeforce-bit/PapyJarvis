@@ -4,6 +4,8 @@ import '../../services/app_update_service.dart';
 import '../../services/permission_manager_service.dart';
 import '../../services/settings_service.dart';
 import '../../services/watchdog_service.dart';
+import '../../services/papyjarvis_service.dart';
+import '../../services/sentry_service.dart';
 import '../settings/settings_screen.dart';
 import '../updater/app_updates_screen.dart';
 
@@ -27,6 +29,7 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
 
   String? _version;
   bool _checkingVersion = false;
+  bool _runningSelfSetup = false;
 
   @override
   void initState() {
@@ -60,6 +63,25 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
     }
   }
 
+  Future<void> _runSelfSetup() async {
+    setState(() => _runningSelfSetup = true);
+    try {
+      final report = await PapyJarvisService.instance.runSelfSetup();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(report), duration: const Duration(seconds: 6)),
+      );
+      setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Self-setup failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _runningSelfSetup = false);
+    }
+  }
+
   bool get _aiConfigured {
     final baseUrl = _settings.baseUrl.trim();
     if (baseUrl.isEmpty) return false;
@@ -90,7 +112,7 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
         ],
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([_permissions, _settings]),
+        listenable: Listenable.merge([_permissions, _settings, SentryService.instance]),
         builder: (context, _) {
           if (_permissions.isLoading) {
             return const Center(child: CircularProgressIndicator());
@@ -148,6 +170,54 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
                             ? 'PapyJarvis is fully equipped. Nice work, sir.'
                             : 'Tap “Fix” on anything missing — mic, accessibility, overlay and battery access matter most for hands-free mode.',
                         style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _runningSelfSetup ? null : _runSelfSetup,
+                            icon: _runningSelfSetup
+                                ? const SizedBox(
+                                    width: 16, height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.auto_fix_high),
+                            label: Text(_runningSelfSetup ? 'Setting up…' : 'Run self-setup'),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Applies safe defaults (watchdog, always-on, offline fallback, free provider if no key).',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Chip(
+                            avatar: Icon(
+                              SentryService.instance.isArmed ? Icons.shield : Icons.shield_outlined,
+                              size: 18,
+                              color: SentryService.instance.isArmed ? Colors.green : null,
+                            ),
+                            label: Text(SentryService.instance.isArmed ? 'Sentry: ARMED' : 'Sentry: standby'),
+                          ),
+                          Chip(
+                            avatar: Icon(
+                              _settings.watchdogEnabled ? Icons.health_and_safety : Icons.health_and_safety_outlined,
+                              size: 18,
+                              color: _settings.watchdogEnabled ? Colors.green : null,
+                            ),
+                            label: Text(_settings.watchdogEnabled ? 'Watchdog: on' : 'Watchdog: off'),
+                          ),
+                          Chip(
+                            avatar: const Icon(Icons.smart_toy_outlined, size: 18),
+                            label: Text('AI: ${_settings.provider}'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

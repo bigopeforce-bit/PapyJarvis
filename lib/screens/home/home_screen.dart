@@ -9,7 +9,9 @@ import '../../services/papyjarvis_service.dart';
 import '../../services/notes_knowledge_service.dart';
 import '../../services/proactive_agent_service.dart';
 import '../../services/screen_automation_service.dart' hide Size;
+import '../../services/sentry_service.dart';
 import '../../services/settings_service.dart';
+import '../../services/watchdog_service.dart';
 import '../../services/task_executor.dart';
 import '../../services/todo_service.dart';
 import '../../services/voice_service.dart';
@@ -53,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _executor.addListener(_onExecutorUpdate);
+    SentryService.instance.addListener(_onServiceStatusChanged);
     _mode = SettingsService.instance.appMode;
 
     // Connect Google Assistant style wake-word trigger to auto-switch into PAPYJARVIS HUD
@@ -89,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     _voice.listeningNotifier.removeListener(_onVoiceListeningChanged);
     ProactiveAgentService.instance.removeListener(_onProactiveUpdate);
+    SentryService.instance.removeListener(_onServiceStatusChanged);
     PapyJarvisService.instance.onWakeWordTriggered = null;
     if (!SettingsService.instance.papyjarvisAlwaysOn) {
       PapyJarvisService.instance.onExitPapyJarvisMode();
@@ -134,6 +138,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _onProactiveUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  void _onServiceStatusChanged() {
     if (mounted) setState(() {});
   }
 
@@ -270,6 +278,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (!_serviceEnabled &&
               (_mode == AppMode.agent || _mode == AppMode.papyjarvis))
             _serviceWarning(theme),
+          if (_mode != AppMode.papyjarvis)
+            _securityStatusBar(theme),
           if (_mode != AppMode.papyjarvis &&
               ProactiveAgentService.instance.currentSuggestion != null)
             _agentProactiveBanner(theme),
@@ -531,6 +541,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         );
       },
+    );
+  }
+
+  Widget _securityStatusBar(ThemeData theme) {
+    final sentryArmed = SentryService.instance.isArmed;
+    final watchdogOn = SettingsService.instance.watchdogEnabled;
+    final alwaysOn = SettingsService.instance.papyjarvisAlwaysOn;
+    final isDark = theme.brightness == Brightness.dark;
+    Color pill(bool ok) => ok
+        ? Colors.green.withValues(alpha: 0.18)
+        : (isDark ? Colors.white12 : Colors.black12);
+    Color fg(bool ok) => ok ? Colors.greenAccent : theme.colorScheme.onSurfaceVariant;
+    Widget chip(IconData icon, String label, bool ok, {VoidCallback? onTap}) {
+      final c = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 14, color: fg(ok)),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg(ok))),
+        ]),
+      );
+      final box = Container(
+        decoration: BoxDecoration(color: pill(ok), borderRadius: BorderRadius.circular(999)),
+        child: onTap == null ? c : InkWell(borderRadius: BorderRadius.circular(999), onTap: onTap, child: c),
+      );
+      return box;
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          chip(sentryArmed ? Icons.shield : Icons.shield_outlined,
+              sentryArmed ? 'Sentry ARMED' : 'Sentry standby', sentryArmed,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+          chip(watchdogOn ? Icons.health_and_safety : Icons.health_and_safety_outlined,
+              watchdogOn ? 'Watchdog on' : 'Watchdog off', watchdogOn,
+              onTap: () async {
+                await SettingsService.instance.setWatchdogEnabled(!watchdogOn);
+                if (!watchdogOn) { WatchdogService.instance.start(); await WatchdogService.instance.healNow(reason: 'manual'); }
+                else { WatchdogService.instance.stop(); }
+                if (mounted) setState(() {});
+              }),
+          chip(alwaysOn ? Icons.mic : Icons.mic_none,
+              alwaysOn ? 'Always-on' : 'Always-on off', alwaysOn),
+        ],
+      ),
     );
   }
 

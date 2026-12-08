@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../services/personality_service.dart';
 import '../../services/screen_automation_service.dart';
 import '../../services/settings_service.dart';
+import '../../services/papyjarvis_service.dart';
 import '../../theme/app_theme.dart';
 import '../health/health_check_screen.dart';
 
@@ -29,6 +30,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   bool _serviceEnabled = false;
   String _provider = 'deepseek';
   PersonalityArchetype _archetype = PersonalityArchetype.papyjarvis;
+  bool _selfSetupDone = false;
+  bool _runningSelfSetup = false;
 
   @override
   void initState() {
@@ -530,6 +533,31 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           onChanged: (v) async {
             await _settings.setAutoCheckUpdates(v);
             if (mounted) setState(() {});
+          },
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          icon: _runningSelfSetup
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(_selfSetupDone ? Icons.check_circle : Icons.auto_fix_high),
+          label: Text(_runningSelfSetup ? 'Setting up…' : (_selfSetupDone ? 'Self-setup applied' : 'Run self-setup (recommended)')),
+          onPressed: _runningSelfSetup ? null : () async {
+            setState(() => _runningSelfSetup = true);
+            try {
+              final report = await PapyJarvisService.instance.runSelfSetup();
+              if (!mounted) return;
+              setState(() => _selfSetupDone = true);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(report), duration: const Duration(seconds: 5)),
+              );
+            } catch (e) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Self-setup failed: $e')),
+              );
+            } finally {
+              if (mounted) setState(() => _runningSelfSetup = false);
+            }
           },
         ),
         const SizedBox(height: 8),
