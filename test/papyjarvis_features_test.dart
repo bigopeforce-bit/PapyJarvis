@@ -746,11 +746,14 @@ void main() {
       await CalendarReminderService.instance.init();
       await TodoService.instance.init();
 
-      // Add a test meeting
+      // Add a test meeting. Use a fixed time on today's calendar so the
+      // greeting always includes it (avoids UTC-midnight rollover flakiness).
+      final now = DateTime.now();
+      final meetingTime = DateTime(now.year, now.month, now.day, 12, 0);
       await CalendarReminderService.instance.addItem(
         title: 'Jack',
         description: 'Meeting with Jack',
-        dateTime: DateTime.now().add(const Duration(hours: 2)),
+        dateTime: meetingTime,
         durationMinutes: 30,
         isReminder: false,
       );
