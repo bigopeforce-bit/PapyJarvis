@@ -888,6 +888,13 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
         yield fallback;
         return;
       }
+      // Free-gateway rate limit (HTTP 402/429): reuse the same transparent
+      // fallback as non-streaming chat instead of failing the stream.
+      if (_isRateLimitError(err)) {
+        final fallback = await _postChatCompletion(messages, settings);
+        yield fallback;
+        return;
+      }
       throw err;
     }
 
@@ -1413,6 +1420,7 @@ The user is viewing an article or screen on their device and requested an execut
     SettingsService settings, {
     bool retriedAfterContextReset = false,
     bool switchedProvider = false,
+    bool rateLimitRetried = false,
     String? baseUrlOverride,
     String? modelOverride,
     String? providerOverride,
@@ -1534,6 +1542,37 @@ The user is viewing an article or screen on their device and requested an execut
           }
         }
       }
+      // Pollinations' free OpenAI-compatible gateway rate-limits per IP
+      // (HTTP 402 FREE_LIMIT, "1 reply every 45 seconds"). Try its separate
+      // keyless plain-text endpoint first, then wait out the advertised window
+      // and retry once, so a free/no-key setup keeps working on its own.
+      if (_isRateLimitError(err)) {
+        final plain = await _pollinationsPlainText(messages);
+        if (plain != null) return plain;
+        if (!rateLimitRetried) {
+          await Future<void>.delayed(_rateLimitDelay(snippet));
+          try {
+            return await _postChatCompletion(
+              messages,
+              settings,
+              retriedAfterContextReset: true,
+              switchedProvider: true,
+              rateLimitRetried: true,
+              baseUrlOverride: baseUrlOverride,
+              modelOverride: modelOverride,
+              providerOverride: providerOverride,
+              apiKeyOverride: apiKeyOverride,
+            );
+          } catch (_) {
+            // Fall through to the friendly error below.
+          }
+        }
+        throw AiException(
+          'The free AI gateway is busy (rate limit). It will be ready again in '
+          'about ${_rateLimitDelay(snippet).inSeconds}s; you can also pick another provider in Settings.',
+          statusCode: err.statusCode,
+        );
+      }
       throw err;
     }
 
@@ -1579,6 +1618,54 @@ The user is viewing an article or screen on their device and requested an execut
         );
       }
       throw AiException('Failed to parse response: $e');
+    }
+  }
+
+  /// True for free-gateway throttling (Pollinations FREE_LIMIT, 402/429).
+  bool _isRateLimitError(AiException e) {
+    final msg = e.message.toLowerCase();
+    return e.statusCode == 402 ||
+        e.statusCode == 429 ||
+        msg.contains('free_limit') ||
+        msg.contains('rate limit') ||
+        msg.contains('too many requests');
+  }
+
+  /// Reads the wait advertised by the gateway ("1 reply every 45 seconds").
+  Duration _rateLimitDelay(String body) {
+    final match = RegExp(r'(\d+(?:\.\d+)?)\s*seconds?', caseSensitive: false)
+        .firstMatch(body);
+    final raw = match == null
+        ? 12.0
+        : (double.tryParse(match.group(1) ?? '') ?? 12.0);
+    return Duration(seconds: raw.clamp(1.0, 90.0).toInt() + 1);
+  }
+
+  /// Keyless Pollinations plain-text endpoint: a separate free path that can
+  /// serve a reply when the OpenAI-compatible gateway is rate-limiting this IP.
+  Future<String?> _pollinationsPlainText(List<Map<String, dynamic>> messages) async {
+    try {
+      final short = _minimalContextReset(messages);
+      final prompt = short
+          .where((m) => m['content'] is String && (m['content'] as String).trim().isNotEmpty)
+          .map((m) => '${m['role']}: ${(m['content'] as String).trim()}')
+          .join('\n')
+          .trim();
+      if (prompt.isEmpty) return null;
+      final trimmed = prompt.length > 4000 ? prompt.substring(prompt.length - 4000) : prompt;
+      final uri = Uri.parse(
+          'https://text.pollinations.ai/${Uri.encodeComponent(trimmed)}?model=openai');
+      final res = await _client
+          .get(uri, headers: const {
+            'User-Agent': 'Mozilla/5.0 (Linux; Android 14) PapyJarvis',
+          })
+          .timeout(const Duration(seconds: 45));
+      if (res.statusCode != 200) return null;
+      final text = res.body.trim();
+      if (text.isEmpty || text.startsWith('{')) return null;
+      return text;
+    } catch (_) {
+      return null;
     }
   }
 }
