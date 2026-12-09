@@ -870,9 +870,31 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
 
     http.StreamedResponse res;
     try {
-      res = await _client.send(request).timeout(const Duration(seconds: 45));
+      res = await _client.send(request).timeout(const Duration(seconds: 20));
     } catch (_) {
-      // If streaming connection fails, seamlessly fallback to non-streaming
+      // Fast fallback: try the other free gateway before giving up.
+      final fallbackTargets = <({String base, String model, String provider})>[
+        (base: 'https://api.kilo.ai/api/gateway', model: 'kilo-auto/free', provider: 'kilo_free'),
+        (base: 'https://text.pollinations.ai/openai', model: 'openai', provider: 'pollinations'),
+      ];
+      for (final t in fallbackTargets) {
+        final same = settings.provider == t.provider || settings.baseUrl.contains(Uri.parse(t.base).host);
+        if (same) continue;
+        try {
+          final fallback = await _postChatCompletion(
+            _minimalContextReset(messages),
+            settings,
+            retriedAfterContextReset: true,
+            switchedProvider: true,
+            baseUrlOverride: t.base,
+            modelOverride: t.model,
+            providerOverride: t.provider,
+            apiKeyOverride: '',
+          );
+          yield fallback;
+          return;
+        } catch (_) {}
+      }
       final fallback = await chat(message: message, history: history);
       yield fallback;
       return;
@@ -884,7 +906,6 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
           ? '${resBody.substring(0, 300)}…'
           : resBody;
       final err = AiException(snippet, statusCode: res.statusCode);
-      // Context too large: reset to minimal prompt and fall back to non-streaming once.
       if (_isContextLimitError(err)) {
         final fallback = await _postChatCompletion(
           _minimalContextReset(messages),
@@ -894,8 +915,29 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
         yield fallback;
         return;
       }
-      // Free-gateway rate limit (HTTP 402/429): reuse the same transparent
-      // fallback as non-streaming chat instead of failing the stream.
+      // Free-gateway issues: try other free gateway, then non-streaming fallback.
+      final fallbackTargets = <({String base, String model, String provider})>[
+        (base: 'https://api.kilo.ai/api/gateway', model: 'kilo-auto/free', provider: 'kilo_free'),
+        (base: 'https://text.pollinations.ai/openai', model: 'openai', provider: 'pollinations'),
+      ];
+      for (final t in fallbackTargets) {
+        final same = settings.provider == t.provider || settings.baseUrl.contains(Uri.parse(t.base).host);
+        if (same) continue;
+        try {
+          final fallback = await _postChatCompletion(
+            _minimalContextReset(messages),
+            settings,
+            retriedAfterContextReset: true,
+            switchedProvider: true,
+            baseUrlOverride: t.base,
+            modelOverride: t.model,
+            providerOverride: t.provider,
+            apiKeyOverride: '',
+          );
+          yield fallback;
+          return;
+        } catch (_) {}
+      }
       if (_isRateLimitError(err)) {
         final fallback = await _postChatCompletion(messages, settings);
         yield fallback;

@@ -3253,21 +3253,33 @@ Mastering the boundless road.
 
       case PapyJarvisIntentType.chat:
         String chatAnswer = intent.spoken;
-        if (chatAnswer.trim().isEmpty ||
+        final needsModel = chatAnswer.trim().isEmpty ||
             chatAnswer.length < 25 ||
             chatAnswer.toLowerCase().contains('at your service') ||
-            chatAnswer.toLowerCase().contains('what would you like me to do')) {
+            chatAnswer.toLowerCase().contains('what would you like me to do');
+        if (needsModel) {
           _phase = PapyJarvisPhase.thinking;
           _statusMessage = 'PROCESSING // NEURAL CORE';
           notifyListeners();
           try {
-            chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+            // Stream for faster perceived response, then speak in chunks.
+            final buffer = StringBuffer();
+            await for (final chunk in _ai.chatStream(message: trimmed, history: _dialogHistory)) {
+              buffer.write(chunk);
+              // show progressive text in HUD
+              _lastPapyJarvisSpeech = buffer.toString();
+              notifyListeners();
+            }
+            chatAnswer = buffer.toString().trim();
+            if (chatAnswer.isEmpty) {
+              chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+            }
           } catch (e) {
             if (e.toString().toLowerCase().contains('context')) {
               _resetDialogHistoryForContextLimit();
               chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
             } else {
-              rethrow;
+              chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
             }
           }
         }
@@ -3275,7 +3287,7 @@ Mastering the boundless road.
         _phase = PapyJarvisPhase.speaking;
         _statusMessage = 'VOCAL RESPONSE COMPLETE';
         notifyListeners();
-        await _voice.speak(chatAnswer);
+        await _voice.speakChunked(chatAnswer);
         break;
     }
 

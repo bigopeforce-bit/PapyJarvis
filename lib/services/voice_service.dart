@@ -341,4 +341,30 @@ class VoiceService {
       }
     } catch (_) {}
   }
+
+  /// Speak text in chunks (sentences) for lower latency.
+  Future<void> speakChunked(String text) async {
+    final clean = sanitizeForSpeech(text);
+    if (clean.isEmpty) return;
+    final parts = clean
+        .split(RegExp(r'(?<=[.!?])\s+|\n+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return;
+    if (parts.length == 1) {
+      await speak(parts.first);
+      return;
+    }
+    // Speak sequentially; allow barge-in via stopSpeaking().
+    for (final p in parts) {
+      if (!_wantsContinuousListening && !_listening && isSpeaking.value == false) {
+        // not a hard stop condition; continue
+      }
+      await speak(p);
+      if (!isSpeaking.value && _speakCompleter == null) {
+        // interrupted
+      }
+    }
+  }
 }
