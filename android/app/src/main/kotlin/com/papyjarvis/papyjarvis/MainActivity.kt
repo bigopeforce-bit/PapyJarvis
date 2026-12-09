@@ -801,7 +801,9 @@ class MainActivity : FlutterActivity() {
                             )
                             result.success(true)
                         } catch (e: Exception) {
-                            result.error("MIC_SERVICE_START_FAILED", e.message, null)
+                            android.util.Log.e("PAPYJARVIS_VOICE", "startMicService failed: ${e.message}")
+                            // Don't crash the Dart side / app; hands-free in-foreground still works.
+                            result.success(false)
                         }
                     }
 
@@ -810,10 +812,8 @@ class MainActivity : FlutterActivity() {
                             stopService(
                                 Intent(this@MainActivity, PapyJarvisMicService::class.java)
                             )
-                            result.success(true)
-                        } catch (e: Exception) {
-                            result.error("MIC_SERVICE_STOP_FAILED", e.message, null)
-                        }
+                        } catch (_: Exception) {}
+                        result.success(true)
                     }
 
                     "wakeDevice" -> {

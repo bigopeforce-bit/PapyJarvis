@@ -39,7 +39,17 @@ class PapyJarvisMicService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startInForeground()
+        try {
+            startInForeground()
+        } catch (e: SecurityException) {
+            android.util.Log.e("PapyJarvisMicService", "Mic FGS not allowed: ${e.message}")
+            stopSelf()
+            return START_NOT_STICKY
+        } catch (e: Exception) {
+            android.util.Log.e("PapyJarvisMicService", "Mic FGS failed: ${e.message}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
