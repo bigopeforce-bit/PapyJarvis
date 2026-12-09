@@ -957,14 +957,7 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
     final avatarHeight = (arenaHeight * 0.72).clamp(320.0, 500.0);
     final avatarWidth = avatarHeight * (896 / 1200);
 
-    // Multi-color crossfade factors: Cyan (0.0) -> Purple (0.5) -> Gold (1.0)
-    final double purpleOpacity = goldFactor <= 0.5
-        ? (goldFactor * 2.0).clamp(0.0, 1.0)
-        : ((1.0 - goldFactor) * 2.0).clamp(0.0, 1.0);
-    final double goldOpacity = goldFactor > 0.5
-        ? ((goldFactor - 0.5) * 2.0).clamp(0.0, 1.0)
-        : 0.0;
-    final double cyanOpacity = (1.0 - purpleOpacity - goldOpacity).clamp(0.0, 1.0);
+    // Phase tint is applied as a holographic overlay over the live avatar image.
 
     final tiltX = (_dragOffset.dx * 0.0015).clamp(-0.20, 0.20);
     final tiltY = (_dragOffset.dy * 0.0015).clamp(-0.20, 0.20);
