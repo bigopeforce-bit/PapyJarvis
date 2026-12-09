@@ -16,6 +16,7 @@ class AppTheme {
   static const violet = Color(0xFF8B5CF6);
   static const mint = Color(0xFF4EF2C2);
   static const amber = Color(0xFFFFC857);
+  static const warning = amber;
   static const danger = Color(0xFFFF5D7A);
   static const success = Color(0xFF35E39A);
 
