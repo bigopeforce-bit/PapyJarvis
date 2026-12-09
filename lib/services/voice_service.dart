@@ -98,6 +98,7 @@ class VoiceService {
 
   Future<void> initTts({String? voiceProfile}) async {
     final profile = voiceProfile ?? SettingsService.instance.papyjarvisVoice;
+    final preferredSpeechLang = SettingsService.instance.speechLanguage;
     try {
       switch (profile) {
         case 'friday':
@@ -120,11 +121,31 @@ class VoiceService {
           await _tts.setPitch(1.10);
           await _tts.setSpeechRate(0.52);
           break;
+        case 'yoruba':
+          await _tts.setLanguage('yo-NG');
+          await _tts.setPitch(1.0);
+          await _tts.setSpeechRate(0.46);
+          break;
         case 'paul':
         default:
-          await _tts.setLanguage('en-GB');
-          await _tts.setPitch(0.86);
-          await _tts.setSpeechRate(0.48);
+          // Default language preference: Yoruba when selected as app speech language.
+          if (preferredSpeechLang.toLowerCase().startsWith('yo')) {
+            final ok = await _tts.isLanguageAvailable('yo-NG');
+            if (ok == true) {
+              await _tts.setLanguage('yo-NG');
+              await _tts.setPitch(1.0);
+              await _tts.setSpeechRate(0.46);
+            } else {
+              // Yoruba voice may be unavailable on device; keep clear English fallback.
+              await _tts.setLanguage('en-NG');
+              await _tts.setPitch(0.95);
+              await _tts.setSpeechRate(0.48);
+            }
+          } else {
+            await _tts.setLanguage('en-GB');
+            await _tts.setPitch(0.86);
+            await _tts.setSpeechRate(0.48);
+          }
 
           try {
             final dynamic voices = await _tts.getVoices;
@@ -133,7 +154,16 @@ class VoiceService {
                 if (v is Map) {
                   final name = (v['name'] ?? '').toString().toLowerCase();
                   final locale = (v['locale'] ?? '').toString().toLowerCase();
-                  if (locale.contains('en-gb') || locale.contains('en_gb')) {
+                  final wantsYoruba = preferredSpeechLang.toLowerCase().startsWith('yo');
+                  if (wantsYoruba) {
+                    if (locale.contains('yo') || locale.contains('yoruba')) {
+                      await _tts.setVoice({
+                        'name': v['name'].toString(),
+                        'locale': v['locale'].toString(),
+                      });
+                      break;
+                    }
+                  } else if (locale.contains('en-gb') || locale.contains('en_gb')) {
                     if (name.contains('gbd') ||
                         name.contains('gbb') ||
                         name.contains('male') ||
@@ -180,7 +210,13 @@ class VoiceService {
       _ttsReady = true;
     } catch (_) {
       try {
-        await _tts.setLanguage('en-US');
+        final preferredSpeechLang = SettingsService.instance.speechLanguage;
+        if (preferredSpeechLang.toLowerCase().startsWith('yo')) {
+          final ok = await _tts.isLanguageAvailable('yo-NG');
+          await _tts.setLanguage((ok == true) ? 'yo-NG' : 'en-NG');
+        } else {
+          await _tts.setLanguage('en-US');
+        }
         _ttsReady = true;
       } catch (_) {
         _ttsReady = false;
@@ -196,6 +232,12 @@ class VoiceService {
 
   /// Starts native continuous speech recognition.
   /// [onResult] receives primary recognized words, isFinal, and N-best candidates.
+  Future<void> setSpeechLanguage(String language) async {
+    try {
+      await _nativeSpeechChannel.invokeMethod('setSpeechLanguage', {'language': language});
+    } catch (_) {}
+  }
+
   Future<bool> startListening({
     required void Function(String words, bool isFinal, List<String> candidates) onResult,
     bool continuous = true,
@@ -209,6 +251,7 @@ class VoiceService {
       return true;
     }
     try {
+      await setSpeechLanguage(SettingsService.instance.speechLanguage);
       await _nativeSpeechChannel.invokeMethod('startListening', {
         'continuous': continuous,
         'manual': manual,

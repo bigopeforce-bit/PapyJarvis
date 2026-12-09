@@ -266,6 +266,13 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Speech recognition language/locale. Default: Yoruba (Nigeria).
+  String get speechLanguage => _prefs?.getString('speech_language') ?? 'yo-NG';
+  Future<void> setSpeechLanguage(String value) async {
+    await _prefs?.setString('speech_language', value.trim());
+    notifyListeners();
+  }
+
   /// Self-evolving skills & workflows like Hermes Agent.
   bool get papyjarvisWorkflowsEnabled =>
       _prefs?.getBool('papyjarvis_workflows_enabled') ?? true;

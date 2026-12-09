@@ -753,11 +753,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private var speechLanguage: String = "yo-NG"
+
     private fun buildRecognitionIntent(): Intent {
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, speechLanguage)
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
@@ -768,6 +770,8 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             }
+            // Allow mixed Yoruba/English wake phrases.
+            putExtra(RecognizerIntent.EXTRA_SUPPORTED_LANGUAGES, arrayListOf("yo-NG", "en-NG", "en-US"))
             putExtra("android.speech.extra.MASK_OFFENSIVE_WORDS", false)
         }
     }
@@ -796,6 +800,11 @@ class MainActivity : FlutterActivity() {
                     android.util.Log.i("PAPYJARVIS_VOICE", "notifyMediaStarted: suppressing speech recognition for ${durationMs}ms")
                     safeCancelAndDestroy()
                     scheduleRestart(1500L)
+                    result.success(true)
+                }
+                "setSpeechLanguage" -> {
+                    val lang = call.argument<String>("language")?.trim().orEmpty()
+                    if (lang.isNotEmpty()) speechLanguage = lang
                     result.success(true)
                 }
                 "isAvailable" -> {

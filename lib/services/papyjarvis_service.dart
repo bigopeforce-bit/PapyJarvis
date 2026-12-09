@@ -258,22 +258,32 @@ class PapyJarvisService extends ChangeNotifier {
 
   /// Fast local reply for simple small-talk/greetings to avoid slow LLM round-trips.
   String? _fastConversationalReply(String input) {
-    final lower = input.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9\s']"), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final lower = input.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9\s'À-ÿẸẹỌọṢṣ]"), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     if (lower.isEmpty) return null;
+    final yoruba = SettingsService.instance.speechLanguage.toLowerCase().startsWith('yo');
     const greetings = {
       'hi','hello','hey','yo','sup','good morning','good afternoon','good evening',
-      'hey papyjarvis','hello papyjarvis','hi papyjarvis','hey jarvis','hello jarvis','hi jarvis'
+      'hey papyjarvis','hello papyjarvis','hi papyjarvis','hey jarvis','hello jarvis','hi jarvis',
+      'bawo','bawo ni','se alaafia ni','ẹ n lẹ','e n le','pele o','pẹlẹ o','bawo ni o se wa','bawoni'
     };
-    if (greetings.contains(lower)) return 'Hello, sir. How can I help you right now?';
-    if (lower == 'how are you' || lower == 'how are you doing' || lower == 'how r u' || lower == 'you okay') {
-      return 'I am running well, sir. What do you need?';
+    if (greetings.contains(lower)) {
+      return yoruba ? 'Pẹlẹ o, oga mi. Kini mo le ṣe fun ọ báyìí?' : 'Hello, sir. How can I help you right now?';
     }
-    if (lower == 'who are you' || lower == 'what are you') return 'I am PapyJarvis, your assistant on this phone, sir.';
-    if (lower == 'thank you' || lower == 'thanks' || lower == 'thanks papyjarvis' || lower == 'thank you papyjarvis') {
-      return 'You are welcome, sir.';
+    if (lower == 'how are you' || lower == 'how are you doing' || lower == 'how r u' || lower == 'you okay' ||
+        lower == 'bawo ni' || lower == 'se daadaa ni' || lower == 'ṣe daadaa ni') {
+      return yoruba ? 'Mo wà dáadáa, oga mi. Kini o fẹ́ kí n ṣe?' : 'I am running well, sir. What do you need?';
     }
-    if (lower == 'what can you do' || lower == 'what can you do for me') {
-      return 'I can answer questions, control your phone, search the web, and handle tasks hands-free, sir. Just tell me what you need.';
+    if (lower == 'who are you' || lower == 'what are you' || lower == 'ta ni e' || lower == 'tani e' || lower == 'ta ni iwọ') {
+      return yoruba ? 'Èmi ni PapyJarvis, olùrànlọ́wọ́ rẹ lórí fóònù yìí, oga mi.' : 'I am PapyJarvis, your assistant on this phone, sir.';
+    }
+    if (lower == 'thank you' || lower == 'thanks' || lower == 'thanks papyjarvis' || lower == 'thank you papyjarvis' ||
+        lower == 'e se' || lower == 'ẹ ṣé' || lower == 'o se' || lower == 'ose') {
+      return yoruba ? 'Kò tọ́pẹ́, oga mi.' : 'You are welcome, sir.';
+    }
+    if (lower == 'what can you do' || lower == 'what can you do for me' || lower == 'kini o le se' || lower == 'kí ni o lè ṣe') {
+      return yoruba
+          ? 'Mo lè dáhùn ìbéèrè, ṣàkóso fóònù rẹ, wá nǹkan lórí ayélujára, kí n sì ran ọ́ lọ́wọ́. Sọ ohun tí o fẹ́.'
+          : 'I can answer questions, control your phone, search the web, and handle tasks hands-free, sir. Just tell me what you need.';
     }
     return null;
   }

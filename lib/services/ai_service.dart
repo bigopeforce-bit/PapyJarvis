@@ -715,6 +715,7 @@ $persona
 
 ${memory.isNotEmpty ? '$memory\n' : ''}
 Current device local time: $localTime.
+Language rule: ${SettingsService.instance.speechLanguage.toLowerCase().startsWith('yo') ? "Default to Yoruba (yo-NG). Reply in Yoruba by default; match another language only if the user clearly uses it." : "Reply in the user's language (default English)."}
 You are PapyJarvis, an elite, highly intelligent and articulate personal AI companion living on the user's Android phone, created and built by Abuzar.
 Chat naturally: answer questions, explain concepts, brainstorm, write, triage, summarize, and assist with daily life.
 Address the user respectfully as "sir" by default (or by their name only if they provide it). If asked who built or created you, answer that you were created and built by Abuzar. Never assume the current user is Abuzar.
@@ -992,12 +993,19 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
     final persona = PersonalityService.instance.buildPersonaPrompt(speech);
     final memory = ConversationalMemoryService.instance.buildMemoryContext();
 
+    final speechLang = SettingsService.instance.speechLanguage;
+    final languageRule = speechLang.toLowerCase().startsWith('yo')
+        ? "LANGUAGE: Default to Yoruba (yo-NG). Reply in Yoruba by default. If the user clearly speaks another language, match that language. Keep replies short, clear, natural, and helpful."
+        : "LANGUAGE: Reply in the user's language. Default to English. Keep replies short, clear, natural, and helpful.";
+
     final systemPrompt = '''
 $hermes
 
 $persona
 
 ${memory.isNotEmpty ? '$memory\n' : ''}
+$languageRule
+
 AVAILABLE PROTOCOLS & TOOLS:
 - "routine": Morning & Evening routines ("morning" for good morning briefing, "evening" for night routine).
 - "finance": Stocks and cryptocurrency price tracking (e.g. Bitcoin, Ethereum, Solana, stock market).
