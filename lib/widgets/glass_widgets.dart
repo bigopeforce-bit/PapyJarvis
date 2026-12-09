@@ -41,11 +41,11 @@ class GlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final defaultBg = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.white.withValues(alpha: 0.65);
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.white.withValues(alpha: 0.72);
     final defaultBorder = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.08);
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.white.withValues(alpha: 0.85);
 
     final cardContent = Container(
       width: width,
@@ -60,12 +60,12 @@ class GlassCard extends StatelessWidget {
                     end: Alignment.bottomRight,
                     colors: isDark
                         ? [
-                            Colors.white.withValues(alpha: 0.09),
-                            Colors.white.withValues(alpha: 0.03),
+                            const Color(0xFF1A2E45).withValues(alpha: 0.92),
+                            const Color(0xFF0A1626).withValues(alpha: 0.92),
                           ]
                         : [
-                            Colors.white.withValues(alpha: 0.85),
-                            Colors.white.withValues(alpha: 0.50),
+                            Colors.white.withValues(alpha: 0.96),
+                            const Color(0xFFDCEAF8).withValues(alpha: 0.88),
                           ],
                   )
                 : null),
@@ -77,11 +77,14 @@ class GlassCard extends StatelessWidget {
         boxShadow: shadows ??
             [
               BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.35)
-                    : Colors.black.withValues(alpha: 0.05),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+                color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.12),
+                blurRadius: 24,
+                offset: const Offset(0, 12),
+              ),
+              BoxShadow(
+                color: (isDark ? const Color(0xFF29F3FF) : Colors.white).withValues(alpha: isDark ? 0.07 : 0.8),
+                blurRadius: 2,
+                offset: const Offset(-1, -1),
               ),
             ],
       ),
@@ -92,7 +95,21 @@ class GlassCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(borderRadius),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: cardContent,
+        child: Stack(
+          children: [
+            cardContent,
+            Positioned(
+              top: 0, left: 0, right: 0,
+              child: Container(
+                height: 2,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  gradient: LinearGradient(colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0.0)]),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
 

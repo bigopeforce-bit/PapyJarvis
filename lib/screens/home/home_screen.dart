@@ -221,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isPapyJarvis = _mode == AppMode.papyjarvis;
+    final isDark = theme.brightness == Brightness.dark;
 
     return LiquidGlassScaffold(
       isPapyJarvis: isPapyJarvis,
@@ -233,6 +234,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             isPapyJarvis ? const IconThemeData(color: Color(0xFF00E5FF)) : null,
         title: Row(
           children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF5CF3FF), Color(0xFF1A5CFF), Color(0xFF7A3DFF)],
+                ),
+                boxShadow: [
+                  BoxShadow(color: const Color(0xFF29F3FF).withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 4)),
+                  const BoxShadow(color: Colors.white24, blurRadius: 4, offset: Offset(-1, -2)),
+                ],
+              ),
+              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 10),
             Text(
               isPapyJarvis ? 'PAPYJARVIS' : 'PapyJarvis',
               style: isPapyJarvis
@@ -242,9 +261,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       letterSpacing: 2.8,
                       fontFamily: 'monospace',
                     )
-                  : const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
+                  : TextStyle(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.2,
+                      color: theme.colorScheme.onSurface,
                     ),
             ),
             const SizedBox(width: 10),
@@ -272,29 +292,70 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          _modeSwitcher(theme),
-          if (!_serviceEnabled &&
-              (_mode == AppMode.agent || _mode == AppMode.papyjarvis))
-            _serviceWarning(theme),
-          if (_mode != AppMode.papyjarvis)
-            _securityStatusBar(theme),
-          if (_mode != AppMode.papyjarvis &&
-              ProactiveAgentService.instance.currentSuggestion != null)
-            _agentProactiveBanner(theme),
-          Expanded(
-            child: _mode == AppMode.papyjarvis
-                ? const PapyJarvisHudWidget()
-                : Column(
-                    children: [
-                      if (_executor.isBusy) _activeTaskBar(theme),
-                      Expanded(child: _transcript(theme)),
-                      _inputBar(theme),
-                    ],
-                  ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: isPapyJarvis
+                ? const [Color(0xFF02070D), Color(0xFF00131C), Color(0xFF02070D)]
+                : (isDark
+                    ? const [Color(0xFF07111F), Color(0xFF0A1830), Color(0xFF02060D)]
+                    : const [Color(0xFFEAF4FF), Color(0xFFDCEBFA), Color(0xFFF6FBFF)]),
           ),
-        ],
+        ),
+        child: Stack(
+          children: [
+            if (!isPapyJarvis)
+              Positioned(
+                top: -60,
+                right: -30,
+                child: Container(
+                  width: 220, height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [theme.colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.14), Colors.transparent]),
+                  ),
+                ),
+              ),
+            if (!isPapyJarvis)
+              Positioned(
+                bottom: 120,
+                left: -40,
+                child: Container(
+                  width: 180, height: 180,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [theme.colorScheme.secondary.withValues(alpha: isDark ? 0.18 : 0.10), Colors.transparent]),
+                  ),
+                ),
+              ),
+            Column(
+              children: [
+                _modeSwitcher(theme),
+                if (!_serviceEnabled &&
+                    (_mode == AppMode.agent || _mode == AppMode.papyjarvis))
+                  _serviceWarning(theme),
+                if (_mode != AppMode.papyjarvis)
+                  _securityStatusBar(theme),
+                if (_mode != AppMode.papyjarvis &&
+                    ProactiveAgentService.instance.currentSuggestion != null)
+                  _agentProactiveBanner(theme),
+                Expanded(
+                  child: _mode == AppMode.papyjarvis
+                      ? const PapyJarvisHudWidget()
+                      : Column(
+                          children: [
+                            if (_executor.isBusy) _activeTaskBar(theme),
+                            Expanded(child: _transcript(theme)),
+                            _inputBar(theme),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
