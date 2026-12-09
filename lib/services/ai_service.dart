@@ -628,15 +628,19 @@ class AiService {
   /// local Ollama, or public free endpoints (no signup / no key).
   bool get _isLocalBackend {
     final settings = SettingsService.instance;
-    if (settings.provider == 'ollama' ||
-        settings.provider == 'pollinations' ||
+    final p = settings.provider;
+    if (p == 'ollama' ||
+        p == 'pollinations' ||
+        p == 'kilo_free' ||
+        p == 'kilo' ||
         settings.localFirstPrivacyMode) {
       return true;
     }
     final host = Uri.tryParse(settings.baseUrl)?.host ?? '';
     if (host == 'localhost' || host == '127.0.0.1' || host == '[::1]') return true;
-    // Pollinations free gateway (no key, no signup).
+    // Free gateways (no key, no signup).
     if (host.endsWith('pollinations.ai')) return true;
+    if (host.endsWith('kilo.ai')) return true;
     return false;
   }
 
@@ -840,7 +844,7 @@ You cannot directly tap the screen in this mode. If the user asks you to perform
 
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer ${settings.apiKey}',
+      if (settings.apiKey.isNotEmpty) 'Authorization': 'Bearer ${settings.apiKey}',
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 14) '
           'AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -1433,11 +1437,14 @@ The user is viewing an article or screen on their device and requested an execut
 
     final isLocalBackend = provider == 'ollama' ||
         provider == 'pollinations' ||
+        provider == 'kilo_free' ||
+        provider == 'kilo' ||
         settings.localFirstPrivacyMode ||
         (() {
           final host = Uri.tryParse(baseUrl)?.host ?? '';
           if (host == 'localhost' || host == '127.0.0.1' || host == '[::1]') return true;
           if (host.endsWith('pollinations.ai')) return true;
+          if (host.endsWith('kilo.ai')) return true;
           return false;
         })();
 
@@ -1461,7 +1468,7 @@ The user is viewing an article or screen on their device and requested an execut
 
     final headers = <String, String>{
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer $apiKey',
+      if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
       // Some gateways sit behind Cloudflare-style bot protection that
       // rejects non-browser clients by signature (HTTP 403, "error code:
       // 1010"). Presenting a browser-like User-Agent keeps those
@@ -1520,25 +1527,33 @@ The user is viewing an article or screen on their device and requested an execut
         );
       }
       // Fast provider fallback for keyless/free setups: if the active free
-      // endpoint fails or is constrained, switch to Pollinations (no key/signup).
+      // endpoint fails or is constrained, rotate to another free gateway.
       if (!switchedProvider && !retriedAfterContextReset) {
         final p = provider.toLowerCase();
-        final isFree = p == 'pollinations' || p == 'ollama' || baseUrl.contains('pollinations.ai');
+        final host = Uri.tryParse(baseUrl)?.host ?? '';
+        final isFree = p == 'pollinations' || p == 'ollama' || p == 'kilo_free' || p == 'kilo' ||
+            host.endsWith('pollinations.ai') || host.endsWith('kilo.ai');
         final shouldFallback = isFree || res.statusCode == 429 || res.statusCode == 402 || res.statusCode >= 500;
-        if (shouldFallback && !(p == 'pollinations' && baseUrl.contains('pollinations.ai'))) {
+        final fallbackTargets = <({String base, String model, String provider})>[
+          (base: 'https://api.kilo.ai/api/gateway', model: 'kilo-auto/free', provider: 'kilo_free'),
+          (base: 'https://text.pollinations.ai/openai', model: 'openai', provider: 'pollinations'),
+        ];
+        for (final t in fallbackTargets) {
+          final same = p == t.provider || baseUrl.contains(Uri.parse(t.base).host);
+          if (!shouldFallback || same) continue;
           try {
             return await _postChatCompletion(
               _minimalContextReset(messages),
               settings,
               retriedAfterContextReset: true,
               switchedProvider: true,
-              baseUrlOverride: 'https://text.pollinations.ai/openai',
-              modelOverride: 'openai',
-              providerOverride: 'pollinations',
+              baseUrlOverride: t.base,
+              modelOverride: t.model,
+              providerOverride: t.provider,
               apiKeyOverride: '',
             );
           } catch (_) {
-            // Fall through to original error.
+            // Try next free fallback.
           }
         }
       }
@@ -1644,6 +1659,10 @@ The user is viewing an article or screen on their device and requested an execut
   /// Keyless Pollinations plain-text endpoint: a separate free path that can
   /// serve a reply when the OpenAI-compatible gateway is rate-limiting this IP.
   Future<String?> _pollinationsPlainText(List<Map<String, dynamic>> messages) async {
+    // Only meaningful for Pollinations.
+    final provider = SettingsService.instance.provider.toLowerCase();
+    final base = SettingsService.instance.baseUrl;
+    if (!(provider == 'pollinations' || base.contains('pollinations.ai'))) return null;
     try {
       final short = _minimalContextReset(messages);
       final prompt = short

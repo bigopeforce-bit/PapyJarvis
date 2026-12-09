@@ -86,11 +86,11 @@ class _HealthCheckScreenState extends State<HealthCheckScreen>
     final baseUrl = _settings.baseUrl.trim();
     if (baseUrl.isEmpty) return false;
     // Local/free-no-key providers work without an API key.
-    if (_settings.provider == 'ollama' ||
-        _settings.provider == 'pollinations') {
+    final p = _settings.provider;
+    if (p == 'ollama' || p == 'pollinations' || p == 'kilo_free' || p == 'kilo') {
       return true;
     }
-    if (baseUrl.contains('pollinations.ai')) return true;
+    if (baseUrl.contains('pollinations.ai') || baseUrl.contains('kilo.ai')) return true;
     return _settings.apiKey.trim().isNotEmpty;
   }
 

@@ -54,6 +54,11 @@ class SettingsService extends ChangeNotifier {
       baseUrl: 'https://text.pollinations.ai/openai',
       model: 'openai',
     ),
+    'kilo_free': (
+      label: 'Kilo Auto (free, no key)',
+      baseUrl: 'https://api.kilo.ai/api/gateway',
+      model: 'kilo-auto/free',
+    ),
     'deepseek': (
       label: 'DeepSeek',
       baseUrl: 'https://api.deepseek.com/v1',
