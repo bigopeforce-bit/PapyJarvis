@@ -149,52 +149,137 @@ class _OverlayAppState extends State<OverlayApp>
         child: AnimatedBuilder(
           animation: _reactorController,
           builder: (context, child) {
-            final angle = _reactorController.value * 2 * math.pi * (isComputing ? 2.5 : 1.0);
-            return Container(
-              width: 78,
-              height: 78,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: isListening ? 0.75 : 0.5),
-                    blurRadius: isListening ? 22 : 16,
-                    spreadRadius: isListening ? 3 : 1,
-                  ),
-                ],
-              ),
-              child: CustomPaint(
-                painter: ArcReactorPainter(
-                  coreColor: color,
-                  rotationAngle: angle,
-                  isPulsing: isListening || isComputing,
-                ),
-                child: Center(
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.black.withValues(alpha: 0.8),
-                      border: Border.all(color: color, width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: color,
-                          blurRadius: 8,
-                          spreadRadius: 1,
+            final t = _reactorController.value * 2 * math.pi;
+            final pulse = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(t));
+            final spin = t * (isComputing ? 1.8 : 0.75);
+            final scale = 1.0 + (isListening || isComputing ? 0.03 * math.sin(t * 2) : 0.015 * math.sin(t));
+            return Transform.scale(
+              scale: scale,
+              child: SizedBox(
+                width: 92,
+                height: 92,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 88,
+                      height: 88,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withValues(alpha: (isListening ? 0.55 : 0.38) * pulse),
+                            blurRadius: isListening ? 24 : 18,
+                            spreadRadius: isListening ? 3 : 1,
+                          ),
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.16 * pulse),
+                            blurRadius: 38,
+                            spreadRadius: 10,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Transform.rotate(
+                      angle: spin,
+                      child: Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: SweepGradient(
+                            colors: [
+                              Colors.transparent,
+                              color.withValues(alpha: 0.0),
+                              color.withValues(alpha: 0.95),
+                              color.withValues(alpha: 0.15),
+                              Colors.transparent,
+                            ],
+                            stops: const [0.0, 0.35, 0.55, 0.75, 1.0],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
-                    child: Icon(
-                      isListening
-                          ? Icons.mic
-                          : isComputing
-                              ? Icons.auto_awesome
-                              : Icons.bolt,
-                      color: color,
-                      size: 14,
+                    Container(
+                      width: 82,
+                      height: 82,
+                      padding: const EdgeInsets.all(2.4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            color.withValues(alpha: 0.95),
+                            Colors.white.withValues(alpha: 0.30),
+                            color.withValues(alpha: 0.70),
+                          ],
+                        ),
+                        border: Border.all(color: color.withValues(alpha: 0.75), width: 1.2),
+                      ),
+                      child: ClipOval(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(
+                              'assets/images/papyjarvis_live_avatar.jpg',
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(0, -0.18),
+                              errorBuilder: (_, __, ___) => Container(
+                                color: const Color(0xFF08131F),
+                                child: Icon(Icons.smart_toy_rounded, color: color, size: 34),
+                              ),
+                            ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0.06),
+                                    Colors.transparent,
+                                    color.withValues(alpha: 0.10),
+                                    const Color(0xAA02060D),
+                                  ],
+                                  stops: const [0.0, 0.30, 0.72, 1.0],
+                                ),
+                              ),
+                            ),
+                            if (isListening || isComputing)
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.06 + (0.07 * pulse)),
+                                  backgroundBlendMode: BlendMode.screen,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      right: 4,
+                      bottom: 6,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF050B14),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: color, width: 1.4),
+                          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.8), blurRadius: 8)],
+                        ),
+                        child: Icon(
+                          isListening
+                              ? Icons.mic
+                              : isComputing
+                                  ? Icons.auto_awesome
+                                  : Icons.bolt,
+                          color: color,
+                          size: 11,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -203,10 +288,6 @@ class _OverlayAppState extends State<OverlayApp>
       ),
     );
   }
-
-  // ------------------------------------------------------------------
-  // Holographic Glassmorphism Panel (Dedicated Clean Summary View)
-  // ------------------------------------------------------------------
 
   Widget _buildPanel() {
     final color = _currentColor;

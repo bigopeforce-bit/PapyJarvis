@@ -1027,40 +1027,67 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
                     ),
                   ),
 
-                  // Base Cyan Hologram Suit (Idle / Standby)
-                  Opacity(
-                    opacity: cyanOpacity,
-                    child: Image.asset(
-                      'assets/images/papyjarvis_male_hologram.png',
-                      width: avatarWidth,
-                      height: avatarHeight,
-                      fit: BoxFit.contain,
+                  // Live PapyJarvis Avatar (user-selected on-screen avatar)
+                  SizedBox(
+                    width: avatarWidth,
+                    height: avatarHeight,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(avatarWidth * 0.22),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            'assets/images/papyjarvis_live_avatar.jpg',
+                            fit: BoxFit.cover,
+                            alignment: const Alignment(0, -0.15),
+                            errorBuilder: (_, __, ___) => Image.asset(
+                              'assets/images/papyjarvis_male_hologram.png',
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          // Holographic color wash follows phase (cyan/purple/gold)
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  themeColor.withValues(alpha: 0.10),
+                                  Colors.transparent,
+                                  themeColor.withValues(alpha: 0.18),
+                                  const Color(0xCC02060D),
+                                ],
+                                stops: const [0.0, 0.28, 0.72, 1.0],
+                              ),
+                            ),
+                          ),
+                          // Subtle scan sheen
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment(-1.0 + (_pulseController.value * 2), -1),
+                                end: Alignment(1.0 + (_pulseController.value * 2), 1),
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.white.withValues(alpha: 0.03),
+                                  themeColor.withValues(alpha: 0.10),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0.0, 0.45, 0.55, 1.0],
+                              ),
+                            ),
+                          ),
+                          // Rim tint
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: themeColor.withValues(alpha: 0.28), width: 1.2),
+                              borderRadius: BorderRadius.circular(avatarWidth * 0.22),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-
-                  // Intermediate Purple Hologram Suit (Thinking / Computing)
-                  if (purpleOpacity > 0.01)
-                    Opacity(
-                      opacity: purpleOpacity,
-                      child: Image.asset(
-                        'assets/images/papyjarvis_male_hologram_purple.png',
-                        width: avatarWidth,
-                        height: avatarHeight,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-
-                  // Gold Hologram Suit (Speaking)
-                  if (goldOpacity > 0.01)
-                    Opacity(
-                      opacity: goldOpacity,
-                      child: Image.asset(
-                        'assets/images/papyjarvis_male_hologram_gold.png',
-                        width: avatarWidth,
-                        height: avatarHeight,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
 
                   // Subtle calm Arc Reactor breathing glow at chest core
                   Positioned(
