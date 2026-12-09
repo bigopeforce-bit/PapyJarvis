@@ -388,7 +388,7 @@ class PapyJarvisService extends ChangeNotifier {
 
     // 2. Comprehensive Wake Phrase Pattern + fuzzy fallback for STT mishears.
     final wakePattern = RegExp(
-      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|jarvi)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
+      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
       caseSensitive: false,
     );
 
@@ -462,10 +462,6 @@ class PapyJarvisService extends ChangeNotifier {
           lowerBefore == 'wake up') {
         return '';
       }
-      // Ignore false wake matches inside ambient sentences like
-      // "Pass me that jar, visitor is here" (matched "jarvis" in "visitor").
-      final looksLikeAmbient = lowerBefore.split(RegExp(r'\s+')).length > 2;
-      if (looksLikeAmbient) return null;
       return before;
     }
 
