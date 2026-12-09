@@ -49,15 +49,15 @@ class SettingsService extends ChangeNotifier {
   /// Well-known OpenAI-compatible providers.
   static const Map<String, ({String label, String baseUrl, String model})>
   providers = {
-    'pollinations': (
-      label: 'Pollinations (free, no key)',
-      baseUrl: 'https://text.pollinations.ai/openai',
-      model: 'openai',
-    ),
     'kilo_free': (
       label: 'Kilo Auto (free, no key)',
       baseUrl: 'https://api.kilo.ai/api/gateway',
       model: 'kilo-auto/free',
+    ),
+    'pollinations': (
+      label: 'Pollinations (free, no key)',
+      baseUrl: 'https://text.pollinations.ai/openai',
+      model: 'openai',
     ),
     'deepseek': (
       label: 'DeepSeek',
@@ -92,9 +92,9 @@ class SettingsService extends ChangeNotifier {
     'custom': (label: 'Custom (OpenAI-compatible)', baseUrl: '', model: ''),
   };
 
-  /// Default is Pollinations: free, no signup, no API key (public endpoint,
-  /// may have rate/availability limits).
-  String get provider => _prefs?.getString('ai_provider') ?? 'pollinations';
+  /// Default is Kilo Auto: free, no signup, no API key.
+  /// (Free public gateway; availability can vary, so Pollinations remains fallback.)
+  String get provider => _prefs?.getString('ai_provider') ?? 'kilo_free';
   Future<void> setProvider(String value) async {
     await _prefs?.setString('ai_provider', value);
     final preset = providers[value];

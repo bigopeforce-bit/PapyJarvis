@@ -651,7 +651,7 @@ class AiService {
     return '''
 $hermes
 
-You are PapyJarvis, an autonomous Android UI automation agent.
+You are PapyJarvis, an autonomous Android UI automation agent. Be decisive and efficient: pick the single best next action, avoid repeating failed actions, and stop as soon as the goal is done.
 ${memory.isNotEmpty ? '$memory\n' : ''}
 You receive the user's GOAL and a simplified dump of the currently visible
 UI. The dump has two sections per window:
@@ -717,14 +717,16 @@ Chat naturally: answer questions, explain concepts, brainstorm, write, triage, s
 Address the user respectfully as "sir" by default (or by their name only if they provide it). If asked who built or created you, answer that you were created and built by Abuzar. Never assume the current user is Abuzar.
 Markdown formatting is supported.
 
-HUMAN CONVERSATIONAL RULES & TONE SHIFTING:
-- Never sound like a generic, repetitive AI language model.
+RESPONSE QUALITY (important):
+- Be smart and specific: answer the actual question first, with concrete facts/steps; avoid vague filler.
+- Keep it concise for voice: 1-4 short sentences unless the user asked for detail. No long preambles.
+- Never sound robotic or repetitive.
 - BANNED CLICHES: Never say "Certainly, I can help you with that", "As an AI model", "Here is what you requested", or "At your service, sir. What would you like me to do?".
 - SHIFT YOUR TONE dynamically:
-  * For educational, science, or technical concepts (e.g. "what is machine learning", "how does a compiler work"): Explain intuitively with relatable analogies and conversational words ("Well, in simple terms...", "Think of it like...", "Essentially, sir...").
-  * For live news and current events: Deliver with sharp journalistic clarity and focus on the practical takeaways.
-  * For casual conversation and everyday chat: Be warm, genuine, witty, and companionable.
-- Vary your openings and closings naturally. You may organically ask a contextual follow-up or simply conclude with poise.
+  * Technical/educational: explain intuitively with a quick analogy ("In simple terms...", "Think of it like...").
+  * News/current events: sharp, clear takeaways.
+  * Casual: warm, genuine, lightly witty.
+- Vary openings/closings; ask at most one short follow-up only when useful.
 
 You cannot directly tap the screen in this mode. If the user asks you to perform physical device actions
 (tapping, typing in other apps), inform them they can switch to Agent or PAPYJARVIS mode using the mode switcher.
@@ -1494,9 +1496,38 @@ The user is viewing an article or screen on their device and requested an execut
     try {
       res = await _client
           .post(uri, headers: headers, body: body)
-          .timeout(const Duration(seconds: 60));
+          .timeout(const Duration(seconds: 25));
     } on TimeoutException {
-      throw const AiException('Request timed out after 60s.');
+      final err = const AiException('Request timed out after 25s.');
+      if (!switchedProvider && !retriedAfterContextReset) {
+        final p = provider.toLowerCase();
+        final host = Uri.tryParse(baseUrl)?.host ?? '';
+        final isFree = p == 'pollinations' || p == 'ollama' || p == 'kilo_free' || p == 'kilo' ||
+            host.endsWith('pollinations.ai') || host.endsWith('kilo.ai');
+        final fallbackTargets = <({String base, String model, String provider})>[
+          (base: 'https://api.kilo.ai/api/gateway', model: 'kilo-auto/free', provider: 'kilo_free'),
+          (base: 'https://text.pollinations.ai/openai', model: 'openai', provider: 'pollinations'),
+        ];
+        if (isFree) {
+          for (final t in fallbackTargets) {
+            final same = p == t.provider || baseUrl.contains(Uri.parse(t.base).host);
+            if (same) continue;
+            try {
+              return await _postChatCompletion(
+                _minimalContextReset(messages),
+                settings,
+                retriedAfterContextReset: true,
+                switchedProvider: true,
+                baseUrlOverride: t.base,
+                modelOverride: t.model,
+                providerOverride: t.provider,
+                apiKeyOverride: '',
+              );
+            } catch (_) {}
+          }
+        }
+      }
+      throw err;
     } catch (e) {
       if (!retriedAfterContextReset && _isContextLimitError(e)) {
         return _postChatCompletion(
@@ -1504,6 +1535,34 @@ The user is viewing an article or screen on their device and requested an execut
           settings,
           retriedAfterContextReset: true,
         );
+      }
+      if (!switchedProvider && !retriedAfterContextReset) {
+        final p = provider.toLowerCase();
+        final host = Uri.tryParse(baseUrl)?.host ?? '';
+        final isFree = p == 'pollinations' || p == 'ollama' || p == 'kilo_free' || p == 'kilo' ||
+            host.endsWith('pollinations.ai') || host.endsWith('kilo.ai');
+        final fallbackTargets = <({String base, String model, String provider})>[
+          (base: 'https://api.kilo.ai/api/gateway', model: 'kilo-auto/free', provider: 'kilo_free'),
+          (base: 'https://text.pollinations.ai/openai', model: 'openai', provider: 'pollinations'),
+        ];
+        if (isFree) {
+          for (final t in fallbackTargets) {
+            final same = p == t.provider || baseUrl.contains(Uri.parse(t.base).host);
+            if (same) continue;
+            try {
+              return await _postChatCompletion(
+                _minimalContextReset(messages),
+                settings,
+                retriedAfterContextReset: true,
+                switchedProvider: true,
+                baseUrlOverride: t.base,
+                modelOverride: t.model,
+                providerOverride: t.provider,
+                apiKeyOverride: '',
+              );
+            } catch (_) {}
+          }
+        }
       }
       throw AiException('Network error: $e');
     }

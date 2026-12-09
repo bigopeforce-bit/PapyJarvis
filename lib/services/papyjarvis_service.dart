@@ -255,6 +255,28 @@ class PapyJarvisService extends ChangeNotifier {
 
   /// Assistant-style screen wake when the wake word lands on a dark or
   /// locked phone. Fire-and-forget; failures are irrelevant.
+
+  /// Fast local reply for simple small-talk/greetings to avoid slow LLM round-trips.
+  String? _fastConversationalReply(String input) {
+    final lower = input.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9\s']"), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (lower.isEmpty) return null;
+    const greetings = {
+      'hi','hello','hey','yo','sup','good morning','good afternoon','good evening',
+      'hey papyjarvis','hello papyjarvis','hi papyjarvis','hey jarvis','hello jarvis','hi jarvis'
+    };
+    if (greetings.contains(lower)) return 'Hello, sir. How can I help you right now?';
+    if (lower == 'how are you' || lower == 'how are you doing' || lower == 'how r u' || lower == 'you okay') {
+      return 'I am running well, sir. What do you need?';
+    }
+    if (lower == 'who are you' || lower == 'what are you') return 'I am PapyJarvis, your assistant on this phone, sir.';
+    if (lower == 'thank you' || lower == 'thanks' || lower == 'thanks papyjarvis' || lower == 'thank you papyjarvis') {
+      return 'You are welcome, sir.';
+    }
+    if (lower == 'what can you do' || lower == 'what can you do for me') {
+      return 'I can answer questions, control your phone, search the web, and handle tasks hands-free, sir. Just tell me what you need.';
+    }
+    return null;
+  }
   void _wakeDeviceBestEffort() {
     unawaited(_automation.wakeDevice());
   }
@@ -351,15 +373,9 @@ class PapyJarvisService extends ChangeNotifier {
     // the single wake token before matching.
     var normalized = raw
         .replaceAll(
-          RegExp(r'\b(?:papy|poppy|pappy|papi)\s+jarvis\b', caseSensitive: false),
+          RegExp(r'\b(?:papy|poppy|pappy|papi|puppy|peppy|baby|bobby|papi)\s+(?:jarvis|jervis|javis|jarves|jarvice)\b', caseSensitive: false),
           'papyjarvis',
         )
-        // NB: replace the dotted acronym with plain 'jarvis', NOT with
-        // 'papyjarvis' — the regex also matches the 'jarvis' substring
-        // inside 'papyjarvis', and replacing that would corrupt it into
-        // 'papypapyjarvis', which the wake pattern cannot match. Mapping
-        // to 'jarvis' is an identity there, and the pattern below accepts
-        // 'jarvis' as a wake token.
         .replaceAll(
           RegExp(r'j\s*\.?\s*a\s*\.?\s*r\s*\.?\s*v\s*\.?\s*i\s*\.?\s*s\.?', caseSensitive: false),
           'jarvis',
@@ -378,7 +394,7 @@ class PapyJarvisService extends ChangeNotifier {
     // "papy" alone is accepted only after a greeting (e.g. "Hey Papy"), so
     // talking about a person named Papy does not wake the assistant.
     final wakePattern = RegExp(
-      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+google)\b',
+      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
       caseSensitive: false,
     );
 
@@ -710,13 +726,25 @@ class PapyJarvisService extends ChangeNotifier {
         }
 
         // Voice Activity / Silence Debounce Timer:
-        // When awake or wake-word is present, whenever user stops speaking (silence for ~950ms),
-        // automatically trigger command processing so the user never gets stuck waiting on Android's silence detector!
+        // When awake or wake-word is present, trigger quickly after a short pause
+        // so PapyJarvis feels responsive (and never waits for Android's long silence timeout).
         final hasWake = _extractWakeCommand(words) != null ||
             candidates.any((c) => _extractWakeCommand(c) != null);
         if (_isAwake || hasWake) {
+          final wakeCmd = _extractWakeCommand(words) ??
+              (() {
+                for (final c in candidates) {
+                  final cmd = _extractWakeCommand(c);
+                  if (cmd != null) return cmd;
+                }
+                return null;
+              })();
+          final hasCommandAfterWake = wakeCmd != null && wakeCmd.trim().isNotEmpty;
+          final pauseMs = _isAwake
+              ? (words.trim().split(RegExp(r'\s+')).length <= 2 ? 700 : 550)
+              : (hasCommandAfterWake ? 450 : 700);
           _speechSilenceTimer?.cancel();
-          _speechSilenceTimer = Timer(const Duration(milliseconds: 950), () {
+          _speechSilenceTimer = Timer(Duration(milliseconds: pauseMs), () {
             final trimmed = _lastUserSpeech.trim();
             if (trimmed.isNotEmpty) {
               debugPrint('[PapyJarvisService] Silence debounce timer fired for: "$trimmed"');
@@ -921,6 +949,18 @@ class PapyJarvisService extends ChangeNotifier {
         lower.contains('stop task') ||
         lower.contains('cancel task')) {
       await abortTask();
+      return;
+    }
+
+    // 1b. Instant small-talk (no network/LLM) for speed.
+    final quick = _fastConversationalReply(trimmed);
+    if (quick != null) {
+      _lastPapyJarvisSpeech = quick;
+      _phase = PapyJarvisPhase.speaking;
+      _statusMessage = 'READY';
+      notifyListeners();
+      await _voice.speak(quick);
+      await _startFollowUpListening();
       return;
     }
 

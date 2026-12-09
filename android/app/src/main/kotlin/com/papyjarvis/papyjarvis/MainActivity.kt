@@ -444,10 +444,25 @@ class MainActivity : FlutterActivity() {
                lower.contains("poppy jarvis") ||
                lower.contains("pappy jarvis") ||
                lower.contains("papi jarvis") ||
+               lower.contains("puppy jarvis") ||
+               lower.contains("peppy jarvis") ||
+               lower.contains("baby jarvis") ||
+               lower.contains("bobby jarvis") ||
+               lower.contains("papy jervis") ||
+               lower.contains("papy javis") ||
                lower.contains("hey papy") ||
                lower.contains("hello papy") ||
                lower.contains("hi papy") ||
                lower.contains("ok papy") ||
+               lower.contains("okay papy") ||
+               lower.contains("yo papy") ||
+               lower.contains("dear papy") ||
+               lower.contains("hey jarvis") ||
+               lower.contains("hello jarvis") ||
+               lower.contains("hi jarvis") ||
+               lower.contains("ok jarvis") ||
+               lower.contains("okay jarvis") ||
+               lower.contains("jarvis") ||
                lower.contains("javis") ||
                lower.contains("jervis") ||
                lower.contains("jarves") ||
@@ -700,8 +715,8 @@ class MainActivity : FlutterActivity() {
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 100L)
         }
     }
