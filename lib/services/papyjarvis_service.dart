@@ -386,20 +386,48 @@ class PapyJarvisService extends ChangeNotifier {
 
     if (normalized.isEmpty) return null;
 
-    // 2. Comprehensive Wake Phrase Pattern
-    // Matches:
-    // - (hey | hello | hi | ok | okay | yo | listen | wake up | dear) + [optional space] + (papyjarvis | papy | javis | jervis | jarves | jarvice | travis | service | davis | davies | harvest | jarvi | google)
-    // - standalone (papyjarvis | javis | jervis | jarves | jarvice | charvis | garvis | jarvi)
-    // - (wake up papyjarvis | papyjarvis wake up | papyjarvis please)
-    // "papy" alone is accepted only after a greeting (e.g. "Hey Papy"), so
-    // talking about a person named Papy does not wake the assistant.
+    // 2. Comprehensive Wake Phrase Pattern + fuzzy fallback for STT mishears.
     final wakePattern = RegExp(
-      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
+      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google|buddy)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
       caseSensitive: false,
     );
 
-    final match = wakePattern.firstMatch(normalized);
-    if (match == null) return null;
+    RegExpMatch? match = wakePattern.firstMatch(normalized);
+    if (match == null) {
+      // Fuzzy match: detect "hey/hi/ok + <something close to jarvis/papyjarvis>"
+      final toks = normalized.toLowerCase().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+      final greetings = {'hey','hello','hi','okay','ok','yo','dear','listen'};
+      for (var i = 0; i < toks.length; i++) {
+        final t = toks[i].replaceAll(RegExp(r'[^a-z]'), '');
+        if (t.isEmpty) continue;
+        final prevGreeting = i > 0 && greetings.contains(toks[i - 1].replaceAll(RegExp(r'[^a-z]'), ''));
+        final looksLikeJarvis = _isCloseToken(t, const ['papyjarvis','jarvis','jervis','javis','jarves','jarvice','charvis','garvis','gervis','jarvi','travis','davis']);
+        final looksLikePapy = _isCloseToken(t, const ['papy','poppy','pappy','papi','puppy','peppy','baby','bobby','bubby']);
+        final next = (i + 1 < toks.length) ? toks[i + 1].replaceAll(RegExp(r'[^a-z]'), '') : '';
+        final nextLooksLikeJarvis = next.isNotEmpty && _isCloseToken(next, const ['jarvis','jervis','javis','jarves','jarvice','charvis','garvis','gervis','jarvi']);
+        if (looksLikeJarvis || (looksLikePapy && (prevGreeting || nextLooksLikeJarvis)) || (prevGreeting && looksLikePapy)) {
+          // Synthesize a match-like region by rebuilding around token index.
+          final prefix = toks.sublist(0, i).join(' ');
+          final wakeLen = (looksLikePapy && nextLooksLikeJarvis) ? (t.length + 1 + next.length) : t.length;
+          final start = prefix.isEmpty ? 0 : prefix.length + 1;
+          final end = (start + wakeLen).clamp(0, normalized.length);
+          // Fake a match by using a manual slice below.
+          final before = normalized.substring(0, start).trim();
+          final after = normalized.substring(end).trim();
+          if (after.isNotEmpty) {
+            final cleanAfter = after.replaceFirst(RegExp(r'^(?:wake\s+up|please|online)\s*', caseSensitive: false), '').trim();
+            return cleanAfter.isNotEmpty ? cleanAfter : '';
+          }
+          if (before.isNotEmpty) {
+            final lb = before.toLowerCase();
+            if (['hey','hello','hi','ok','okay','yo','wake up','dear','listen'].contains(lb)) return '';
+            return before;
+          }
+          return '';
+        }
+      }
+      return null;
+    }
 
     // Command after wake word: e.g. "Hey PapyJarvis, what time is it" -> "what time is it"
     final after = normalized
@@ -441,6 +469,35 @@ class PapyJarvisService extends ChangeNotifier {
   }
 
   String? _extractWakeCommand(String speech) => extractWakeCommand(speech);
+
+  static bool _isCloseToken(String token, List<String> targets) {
+    for (final target in targets) {
+      if (token == target) return true;
+      final d = _lev(token, target);
+      final maxD = target.length <= 4 ? 1 : 2;
+      if (d <= maxD) return true;
+      if (token.length >= 4 && target.startsWith(token)) return true;
+      if (token.length >= 4 && token.startsWith(target)) return true;
+    }
+    return false;
+  }
+
+  static int _lev(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    final prev = List<int>.generate(b.length + 1, (i) => i);
+    final curr = List<int>.filled(b.length + 1, 0);
+    for (var i = 1; i <= a.length; i++) {
+      curr[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        curr[j] = [curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost].reduce((x, y) => x < y ? x : y);
+      }
+      for (var j = 0; j <= b.length; j++) { prev[j] = curr[j]; }
+    }
+    return prev[b.length];
+  }
 
   /// Displays a modal dialog safely using the global navigation key.
   void _showModalSafely(Widget dialog) {

@@ -439,7 +439,7 @@ class MainActivity : FlutterActivity() {
 
     private fun containsWakeWord(text: String): Boolean {
         val lower = text.lowercase()
-        return lower.contains("papyjarvis") ||
+        val direct = lower.contains("papyjarvis") ||
                lower.contains("papy jarvis") ||
                lower.contains("poppy jarvis") ||
                lower.contains("pappy jarvis") ||
@@ -476,6 +476,47 @@ class MainActivity : FlutterActivity() {
                lower.contains("jarvi") ||
                lower.contains("google") ||
                lower.contains("j.a.r.v.i.s")
+        if (direct) return true
+        // Fuzzy token fallback for STT mishears.
+        val tokens = lower.split(Regex("[^a-z]+")).filter { it.isNotBlank() }
+        val greetings = setOf("hey","hello","hi","ok","okay","yo","dear","listen")
+        for (i in tokens.indices) {
+            val t = tokens[i]
+            val prevGreeting = i > 0 && greetings.contains(tokens[i - 1])
+            val closeJarvis = isCloseToken(t, listOf("papyjarvis","jarvis","jervis","javis","jarves","jarvice","charvis","garvis","gervis","jarvi","travis","davis"))
+            val closePapy = isCloseToken(t, listOf("papy","poppy","pappy","papi","puppy","peppy","baby","bobby","bubby"))
+            val nextCloseJarvis = i + 1 < tokens.size && isCloseToken(tokens[i + 1], listOf("jarvis","jervis","javis","jarves","jarvice","charvis","garvis","gervis","jarvi"))
+            if (closeJarvis || (closePapy && (prevGreeting || nextCloseJarvis)) || (prevGreeting && closePapy)) return true
+        }
+        return false
+    }
+
+    private fun isCloseToken(token: String, targets: List<String>): Boolean {
+        for (target in targets) {
+            if (token == target) return true
+            val d = levenshtein(token, target)
+            val maxD = if (target.length <= 4) 1 else 2
+            if (d <= maxD) return true
+            if (token.length >= 4 && (token.startsWith(target) || target.startsWith(token))) return true
+        }
+        return false
+    }
+
+    private fun levenshtein(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        val prev = IntArray(b.length + 1) { it }
+        val curr = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            curr[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                curr[j] = minOf(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+            }
+            for (j in 0..b.length) prev[j] = curr[j]
+        }
+        return prev[b.length]
     }
 
     private fun safeCancelAndDestroy() {
@@ -712,12 +753,19 @@ class MainActivity : FlutterActivity() {
     private fun buildRecognitionIntent(): Intent {
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 100L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 80L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            }
+            putExtra("android.speech.extra.MASK_OFFENSIVE_WORDS", false)
         }
     }
 
