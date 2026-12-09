@@ -253,6 +253,40 @@ class PapyJarvisService extends ChangeNotifier {
     _keepAwake();
   }
 
+  /// Immediate verbal acknowledgement for wake-only ("Hey Papy") then listen for command.
+  Future<void> _acknowledgeWakeAndListen() async {
+    if (_phase == PapyJarvisPhase.thinking ||
+        _phase == PapyJarvisPhase.executing ||
+        _phase == PapyJarvisPhase.speaking) {
+      return;
+    }
+    _wakeUp();
+    _speechSilenceTimer?.cancel();
+    _phase = PapyJarvisPhase.speaking;
+    _statusMessage = 'YES SIR // I AM LISTENING';
+    _lastPapyJarvisSpeech = 'Yes sir?';
+    notifyListeners();
+    try {
+      await _voice.stopSpeaking();
+      await _voice.speak('Yes sir?');
+    } catch (_) {}
+    // After ack, listen for the actual command.
+    if (_shouldListenContinuously || _isInPapyJarvisMode) {
+      _phase = PapyJarvisPhase.listening;
+      _statusMessage = 'LISTENING // GIVE YOUR COMMAND';
+      notifyListeners();
+      await startListening(manual: true);
+      _followUpSilenceTimer?.cancel();
+      _followUpSilenceTimer = Timer(const Duration(seconds: 10), () {
+        if (_phase == PapyJarvisPhase.listening && _isAwake && _lastUserSpeech.trim().isEmpty) {
+          _standDown();
+        }
+      });
+    } else {
+      _standDown();
+    }
+  }
+
   /// Assistant-style screen wake when the wake word lands on a dark or
   /// locked phone. Fire-and-forget; failures are irrelevant.
 
@@ -260,30 +294,27 @@ class PapyJarvisService extends ChangeNotifier {
   String? _fastConversationalReply(String input) {
     final lower = input.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9\s'À-ÿẸẹỌọṢṣ]"), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     if (lower.isEmpty) return null;
-    final yoruba = SettingsService.instance.speechLanguage.toLowerCase().startsWith('yo');
     const greetings = {
       'hi','hello','hey','yo','sup','good morning','good afternoon','good evening',
       'hey papyjarvis','hello papyjarvis','hi papyjarvis','hey jarvis','hello jarvis','hi jarvis',
-      'bawo','bawo ni','se alaafia ni','ẹ n lẹ','e n le','pele o','pẹlẹ o','bawo ni o se wa','bawoni'
+      'bawo','bawo ni','se alaafia ni','e n le','pele o','bawo ni o se wa','bawoni','mo wa'
     };
     if (greetings.contains(lower)) {
-      return yoruba ? 'Pẹlẹ o, oga mi. Kini mo le ṣe fun ọ báyìí?' : 'Hello, sir. How can I help you right now?';
+      return 'Yes sir. I am here. What should I do for you?';
     }
     if (lower == 'how are you' || lower == 'how are you doing' || lower == 'how r u' || lower == 'you okay' ||
-        lower == 'bawo ni' || lower == 'se daadaa ni' || lower == 'ṣe daadaa ni') {
-      return yoruba ? 'Mo wà dáadáa, oga mi. Kini o fẹ́ kí n ṣe?' : 'I am running well, sir. What do you need?';
+        lower == 'se daadaa ni' || lower == 'bawo ni') {
+      return 'I am ready, sir. What do you need?';
     }
-    if (lower == 'who are you' || lower == 'what are you' || lower == 'ta ni e' || lower == 'tani e' || lower == 'ta ni iwọ') {
-      return yoruba ? 'Èmi ni PapyJarvis, olùrànlọ́wọ́ rẹ lórí fóònù yìí, oga mi.' : 'I am PapyJarvis, your assistant on this phone, sir.';
+    if (lower == 'who are you' || lower == 'what are you' || lower == 'ta ni e' || lower == 'tani e' || lower == 'ta ni iwo') {
+      return 'I am PapyJarvis, your phone assistant, sir.';
     }
     if (lower == 'thank you' || lower == 'thanks' || lower == 'thanks papyjarvis' || lower == 'thank you papyjarvis' ||
-        lower == 'e se' || lower == 'ẹ ṣé' || lower == 'o se' || lower == 'ose') {
-      return yoruba ? 'Kò tọ́pẹ́, oga mi.' : 'You are welcome, sir.';
+        lower == 'e se' || lower == 'o se' || lower == 'ose') {
+      return 'You are welcome, sir.';
     }
-    if (lower == 'what can you do' || lower == 'what can you do for me' || lower == 'kini o le se' || lower == 'kí ni o lè ṣe') {
-      return yoruba
-          ? 'Mo lè dáhùn ìbéèrè, ṣàkóso fóònù rẹ, wá nǹkan lórí ayélujára, kí n sì ran ọ́ lọ́wọ́. Sọ ohun tí o fẹ́.'
-          : 'I can answer questions, control your phone, search the web, and handle tasks hands-free, sir. Just tell me what you need.';
+    if (lower == 'what can you do' || lower == 'what can you do for me' || lower == 'kini o le se') {
+      return 'I can answer questions, control your phone, open apps, search the web, and handle tasks. Just say the command.';
     }
     return null;
   }
@@ -786,10 +817,17 @@ class PapyJarvisService extends ChangeNotifier {
             onWakeWordTriggered?.call();
             HapticFeedback.mediumImpact();
 
-            // Set visual listening state immediately, but NEVER cut off the user!
-            // Let the user finish speaking their full command until silence / isFinal.
+            // Wake-only ("hey papy") => answer immediately, then keep listening for command.
+            final trimmedWakeCmd = wakeCmd.trim();
+            if (trimmedWakeCmd.isEmpty) {
+              _speechSilenceTimer?.cancel();
+              unawaited(_acknowledgeWakeAndListen());
+              return;
+            }
+
+            // Wake + command in same utterance: keep listening until user pauses/finishes.
             _phase = PapyJarvisPhase.listening;
-            _statusMessage = 'LISTENING // AUDIO RECEPTORS ACTIVE';
+            _statusMessage = 'GBO // MO N GBO Ọ'; // I'm listening
             notifyListeners();
           }
         } else if (_isAwake) {
@@ -812,8 +850,8 @@ class PapyJarvisService extends ChangeNotifier {
               })();
           final hasCommandAfterWake = wakeCmd != null && wakeCmd.trim().isNotEmpty;
           final pauseMs = _isAwake
-              ? (words.trim().split(RegExp(r'\s+')).length <= 2 ? 700 : 550)
-              : (hasCommandAfterWake ? 450 : 700);
+              ? (words.trim().split(RegExp(r'\s+')).length <= 2 ? 550 : 450)
+              : (hasCommandAfterWake ? 350 : 500);
           _speechSilenceTimer?.cancel();
           _speechSilenceTimer = Timer(Duration(milliseconds: pauseMs), () {
             final trimmed = _lastUserSpeech.trim();
@@ -959,14 +997,11 @@ class PapyJarvisService extends ChangeNotifier {
       HapticFeedback.mediumImpact();
 
       if (wakeCommand.isEmpty) {
-        // User said ONLY "Hey PapyJarvis" or "PapyJarvis" -> Stay in LISTENING state waiting for command
-        _wakeUp();
-        _phase = PapyJarvisPhase.listening;
-        _statusMessage = 'LISTENING // AUDIO RECEPTORS ACTIVE';
-        notifyListeners();
+        // User said ONLY "Hey Papy" / "PapyJarvis" -> answer immediately then listen.
+        await _acknowledgeWakeAndListen();
         return;
       } else {
-        // User said "Hey PapyJarvis [command]" e.g. "Hey PapyJarvis, what are today to new headlines"
+        // User said "Hey PapyJarvis [command]"
         await processCommand(wakeCommand);
         return;
       }

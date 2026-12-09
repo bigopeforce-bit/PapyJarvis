@@ -122,25 +122,23 @@ class VoiceService {
           await _tts.setSpeechRate(0.52);
           break;
         case 'yoruba':
-          await _tts.setLanguage('yo-NG');
-          await _tts.setPitch(1.0);
-          await _tts.setSpeechRate(0.46);
+          // Yoruba STT is enabled by default; many devices lack a clear Yoruba TTS voice.
+          // Use Nigerian English voice for understandable, natural output.
+          {
+            final ng = await _tts.isLanguageAvailable('en-NG');
+            await _tts.setLanguage((ng == true) ? 'en-NG' : 'en-US');
+            await _tts.setPitch(0.96);
+            await _tts.setSpeechRate(0.47);
+          }
           break;
         case 'paul':
         default:
-          // Default language preference: Yoruba when selected as app speech language.
+          // Default: understand Yoruba, speak clear Nigerian English.
           if (preferredSpeechLang.toLowerCase().startsWith('yo')) {
-            final ok = await _tts.isLanguageAvailable('yo-NG');
-            if (ok == true) {
-              await _tts.setLanguage('yo-NG');
-              await _tts.setPitch(1.0);
-              await _tts.setSpeechRate(0.46);
-            } else {
-              // Yoruba voice may be unavailable on device; keep clear English fallback.
-              await _tts.setLanguage('en-NG');
-              await _tts.setPitch(0.95);
-              await _tts.setSpeechRate(0.48);
-            }
+            final ng = await _tts.isLanguageAvailable('en-NG');
+            await _tts.setLanguage((ng == true) ? 'en-NG' : 'en-US');
+            await _tts.setPitch(0.96);
+            await _tts.setSpeechRate(0.47);
           } else {
             await _tts.setLanguage('en-GB');
             await _tts.setPitch(0.86);
