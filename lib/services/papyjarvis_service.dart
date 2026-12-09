@@ -2500,7 +2500,7 @@ Mastering the boundless road.
       _phase = PapyJarvisPhase.speaking;
       _statusMessage = 'NEWS TELEMETRY BROADCAST';
       notifyListeners();
-      await _voice.speak(answer);
+      await _voice.speakChunked(answer);
 
       await _startFollowUpListening();
       return;
@@ -2565,8 +2565,66 @@ Mastering the boundless road.
       _phase = PapyJarvisPhase.speaking;
       _statusMessage = 'WEB INTELLIGENCE RETRIEVED';
       notifyListeners();
-      await _voice.speak(answer);
+      await _voice.speakChunked(answer);
 
+      await _startFollowUpListening();
+      return;
+    }
+
+    // 12. Fast path: skip classifier LLM for obvious conversation/questions (big latency win).
+    final looksLikeAction = RegExp(
+      r"^(open|launch|play|call|dial|send|text|message|email|install|download|turn|set|enable|disable|start|stop|record|run|show|go|navigate|take|add|remind|schedule|draft|reply|whatsapp|sms|create|delete|remove|copy|paste|share|post|tweet)\b",
+      caseSensitive: false,
+    ).hasMatch(lower) ||
+        lower.contains(' on youtube') ||
+        lower.contains('on spotify') ||
+        lower.contains('sentry mode') ||
+        lower.contains('sentry protocol') ||
+        lower.startsWith('hey ');
+    final looksLikeQuestion = trimmed.endsWith('?') ||
+        RegExp(
+          r'^(what|who|when|where|why|how|is|are|am|can|could|do|does|did|will|would|should|tell me|explain|define|describe|compare)\b',
+          caseSensitive: false,
+        ).hasMatch(lower);
+    final shortChat = !looksLikeAction && lower.split(RegExp(r'\s+')).length <= 14;
+
+    if (!looksLikeAction && (looksLikeQuestion || shortChat)) {
+      _phase = PapyJarvisPhase.thinking;
+      _statusMessage = 'PROCESSING // NEURAL CORE';
+      notifyListeners();
+      String chatAnswer = '';
+      try {
+        final buffer = StringBuffer();
+        await for (final chunk in _ai.chatStream(message: trimmed, history: _dialogHistory)) {
+          buffer.write(chunk);
+          _lastPapyJarvisSpeech = buffer.toString();
+          notifyListeners();
+        }
+        chatAnswer = buffer.toString().trim();
+        if (chatAnswer.isEmpty) {
+          chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+        }
+      } catch (e) {
+        if (e.toString().toLowerCase().contains('context')) {
+          _resetDialogHistoryForContextLimit();
+          chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+        } else {
+          try {
+            chatAnswer = await _ai.chat(message: trimmed, history: _dialogHistory);
+          } catch (_) {
+            chatAnswer = 'I hit a connection issue, sir. Please try again.';
+          }
+        }
+      }
+      _dialogHistory.add({'role': 'user', 'content': trimmed});
+      _dialogHistory.add({'role': 'assistant', 'content': chatAnswer});
+      _trimDialogHistory();
+      unawaited(ConversationalMemoryService.instance.recordTurn(trimmed, chatAnswer));
+      _lastPapyJarvisSpeech = chatAnswer;
+      _phase = PapyJarvisPhase.speaking;
+      _statusMessage = 'VOCAL RESPONSE COMPLETE';
+      notifyListeners();
+      await _voice.speakChunked(chatAnswer);
       await _startFollowUpListening();
       return;
     }
@@ -2707,7 +2765,7 @@ Mastering the boundless road.
         _phase = PapyJarvisPhase.speaking;
         _statusMessage = 'WEB INTELLIGENCE RETRIEVED';
         notifyListeners();
-        await _voice.speak(answer);
+        await _voice.speakChunked(answer);
         break;
 
       case PapyJarvisIntentType.weather:
