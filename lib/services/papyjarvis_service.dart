@@ -405,7 +405,9 @@ class PapyJarvisService extends ChangeNotifier {
         final looksLikePapy = _isCloseToken(t, const ['papy','poppy','pappy','papi','puppy','peppy','baby','bobby','bubby']);
         final next = (i + 1 < toks.length) ? toks[i + 1].replaceAll(RegExp(r'[^a-z]'), '') : '';
         final nextLooksLikeJarvis = next.isNotEmpty && _isCloseToken(next, const ['jarvis','jervis','javis','jarves','jarvice','charvis','garvis','gervis','jarvi']);
-        if (looksLikeJarvis || (looksLikePapy && (prevGreeting || nextLooksLikeJarvis)) || (prevGreeting && looksLikePapy)) {
+        // Only accept fuzzy jarvis-like tokens, or a papy-like token when preceded by a greeting.
+        // ("Papy Jarvis" two-word forms are already normalized to "papyjarvis" before this.)
+        if (looksLikeJarvis || (looksLikePapy && prevGreeting)) {
           // Synthesize a match-like region by rebuilding around token index.
           final prefix = toks.sublist(0, i).join(' ');
           final wakeLen = (looksLikePapy && nextLooksLikeJarvis) ? (t.length + 1 + next.length) : t.length;
@@ -474,10 +476,12 @@ class PapyJarvisService extends ChangeNotifier {
     for (final target in targets) {
       if (token == target) return true;
       final d = _lev(token, target);
-      final maxD = target.length <= 4 ? 1 : 2;
+      final maxD = target.length <= 4 ? 1 : (target.length <= 7 ? 2 : 3);
       if (d <= maxD) return true;
-      if (token.length >= 4 && target.startsWith(token)) return true;
-      if (token.length >= 4 && token.startsWith(target)) return true;
+      // Only allow prefix match when lengths are close (avoids "papy" matching "papyjarvis").
+      if (token.length >= 5 && target.length >= 5 && (token.length - target.length).abs() <= 2) {
+        if (token.startsWith(target) || target.startsWith(token)) return true;
+      }
     }
     return false;
   }

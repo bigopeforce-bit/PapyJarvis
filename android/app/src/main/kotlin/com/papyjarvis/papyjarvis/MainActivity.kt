@@ -485,8 +485,9 @@ class MainActivity : FlutterActivity() {
             val prevGreeting = i > 0 && greetings.contains(tokens[i - 1])
             val closeJarvis = isCloseToken(t, listOf("papyjarvis","jarvis","jervis","javis","jarves","jarvice","charvis","garvis","gervis","jarvi","travis","davis"))
             val closePapy = isCloseToken(t, listOf("papy","poppy","pappy","papi","puppy","peppy","baby","bobby","bubby"))
-            val nextCloseJarvis = i + 1 < tokens.size && isCloseToken(tokens[i + 1], listOf("jarvis","jervis","javis","jarves","jarvice","charvis","garvis","gervis","jarvi"))
-            if (closeJarvis || (closePapy && (prevGreeting || nextCloseJarvis)) || (prevGreeting && closePapy)) return true
+            // Only accept fuzzy jarvis-like tokens, or a papy-like token when preceded by a greeting.
+            // ("Papy Jarvis" forms are already handled by direct string checks above.)
+            if (closeJarvis || (closePapy && prevGreeting)) return true
         }
         return false
     }
@@ -495,9 +496,15 @@ class MainActivity : FlutterActivity() {
         for (target in targets) {
             if (token == target) return true
             val d = levenshtein(token, target)
-            val maxD = if (target.length <= 4) 1 else 2
+            val maxD = when {
+                target.length <= 4 -> 1
+                target.length <= 7 -> 2
+                else -> 3
+            }
             if (d <= maxD) return true
-            if (token.length >= 4 && (token.startsWith(target) || target.startsWith(token))) return true
+            if (token.length >= 5 && target.length >= 5 && kotlin.math.abs(token.length - target.length) <= 2) {
+                if (token.startsWith(target) || target.startsWith(token)) return true
+            }
         }
         return false
     }
