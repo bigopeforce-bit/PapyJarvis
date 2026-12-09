@@ -273,12 +273,14 @@ class VoiceService {
     final clean = sanitizeForSpeech(text);
     if (clean.isEmpty) return;
 
-    // Temporarily pause microphone while speaking to eliminate echo and
-    // feedback — but remember continuous intent so we resume listening
-    // the moment we finish talking (hands-free conversation flow).
+    // In hands-free continuous mode, keep listening so the user can barge in
+    // ("stop", "cancel"). Echo is filtered by the speech handler (only stop/wake
+    // commands are acted on while speaking). For non-continuous/manual use, pause
+    // to avoid feedback.
     final wasListening = _listening;
     final resumeContinuous = wasListening && _wantsContinuousListening;
-    if (wasListening) {
+    final keepListeningForBargeIn = resumeContinuous && SettingsService.instance.papyjarvisAlwaysOn;
+    if (wasListening && !keepListeningForBargeIn) {
       await _pauseListeningForSpeech();
     }
 

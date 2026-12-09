@@ -787,6 +787,29 @@ class PapyJarvisService extends ChangeNotifier {
     if (_phase == PapyJarvisPhase.thinking ||
         _phase == PapyJarvisPhase.executing ||
         _phase == PapyJarvisPhase.speaking) {
+      final lower = speech.trim().toLowerCase();
+      final isBargeIn = lower == 'stop' || lower == 'cancel' || lower == 'abort' ||
+          lower.contains('stop talking') || lower.contains('be quiet') || lower.contains('shut up') ||
+          lower.contains('never mind') || lower.contains('cancel that');
+      final wakeCmd = _extractWakeCommand(speech) ?? (() {
+        for (final c in (candidates ?? const <String>[])) {
+          final cmd = _extractWakeCommand(c);
+          if (cmd != null) return cmd;
+        }
+        return null;
+      })();
+      if (isBargeIn) {
+        debugPrint('[PapyJarvisService] Barge-in stop detected during $_phase');
+        await abortTask();
+        return;
+      }
+      if (wakeCmd != null && wakeCmd.trim().isNotEmpty && _phase == PapyJarvisPhase.speaking) {
+        debugPrint('[PapyJarvisService] Barge-in wake command during speaking: "$wakeCmd"');
+        await _voice.stopSpeaking();
+        _wakeUp();
+        await processCommand(wakeCmd.trim());
+        return;
+      }
       return;
     }
 
