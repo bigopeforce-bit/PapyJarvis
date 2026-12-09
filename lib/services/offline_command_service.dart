@@ -1,5 +1,8 @@
 import 'package:intl/intl.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import 'app_launcher_service.dart';
 import 'papyjarvis_tools_service.dart';
 import 'system_control_service.dart';
 import 'todo_service.dart';
@@ -19,6 +22,8 @@ enum OfflineActionType {
   timeNow,
   dateToday,
   batteryStatus,
+  openApp,
+  openUrl,
   calculate,
   addTodo,
   listTodos,
@@ -39,6 +44,12 @@ class OfflineCommand {
   /// Todo title for addTodo commands.
   final String? todoTitle;
 
+  /// App name for open-app commands.
+  final String? appName;
+
+  /// URL for open-url commands.
+  final String? url;
+
   /// Ready-to-speak reply for purely local answers (time/date/calculator).
   final String? reply;
 
@@ -47,6 +58,8 @@ class OfflineCommand {
     this.level,
     this.result,
     this.todoTitle,
+    this.appName,
+    this.url,
     this.reply,
   });
 }
@@ -191,6 +204,32 @@ class OfflineCommandService {
       return const OfflineCommand(type: OfflineActionType.batteryStatus);
     }
 
+    // --- Open app / URL (fast local, no LLM) --------------------------------
+    // Only simple direct forms; complex multi-step requests fall through.
+    final openMatch = RegExp(r'^(?:open|launch|start)\s+(.+)$').firstMatch(lower);
+    if (openMatch != null) {
+      final target = openMatch.group(1)!.trim();
+      final complex = target.contains(' and ') || target.contains(' then ') || target.contains(' send ') || target.contains(' message') || target.contains(' search ') || target.contains(' play ');
+      final isWeb = target.startsWith('http://') || target.startsWith('https://') || target.endsWith('.com') || target.endsWith('.org') || target.endsWith('.net') || target.endsWith('.io') || target.contains('.com/') || target.contains('.ng');
+      if (!complex && target.isNotEmpty) {
+        if (isWeb) {
+          var url = target;
+          if (!url.startsWith('http')) url = 'https://$url';
+          return OfflineCommand(type: OfflineActionType.openUrl, url: url, reply: 'Opening ${openMatch.group(1)!.trim()}, sir.');
+        }
+        // Avoid hijacking "open settings" style generic system phrases handled elsewhere; but launcher can try.
+        return OfflineCommand(type: OfflineActionType.openApp, appName: target, reply: 'Opening $target, sir.');
+      }
+    }
+    final searchMatch = RegExp(r'^(?:google|search(?: for)?|look up)\s+(.+)$').firstMatch(lower);
+    if (searchMatch != null) {
+      final q = searchMatch.group(1)!.trim();
+      if (q.isNotEmpty && !q.contains(' on my ') && !q.contains(' in my ')) {
+        final url = 'https://www.google.com/search?q=${Uri.encodeComponent(q)}';
+        return OfflineCommand(type: OfflineActionType.openUrl, url: url, appName: 'browser', reply: 'Searching for $q, sir.');
+      }
+    }
+
     // --- Volume / brightness steps ------------------------------------------
     if (lower.contains('unmute') || lower.contains('un-mute')) {
       return const OfflineCommand(type: OfflineActionType.unmute);
@@ -282,16 +321,33 @@ class OfflineCommandService {
           final status =
               await PapyJarvisToolsService.instance.getBatteryStatus();
           final level = status['level'];
-          final charging = status['charging'] == true;
+          final charging = status['isCharging'] == true || status['charging'] == true;
           if (level is num && level >= 0) {
             return 'Battery at ${level.round()} percent${charging ? ', charging' : ''}.';
           }
         } catch (_) {}
         return 'I could not read the battery level just now.';
+      case OfflineActionType.openApp:
+        final name = command.appName?.trim() ?? '';
+        if (name.isEmpty) return null;
+        final launched = await AppLauncherService.instance.launch(name);
+        if (launched != null) {
+          return command.reply ?? 'Opening $name, sir.';
+        }
+        return null;
+      case OfflineActionType.openUrl:
+        final url = command.url?.trim() ?? '';
+        if (url.isEmpty) return null;
+        try {
+          final uri = Uri.parse(url);
+          final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+          if (ok) return command.reply ?? 'Opening that now, sir.';
+        } catch (_) {}
+        return null;
       case OfflineActionType.addTodo:
         final title = command.todoTitle ?? '';
         if (title.isEmpty) return null;
-        await TodoService.instance.addTodo(title);
+        await TodoService.instance.addTask(title);
         return 'Added "$title" to your to-do list.';
       case OfflineActionType.listTodos:
         await TodoService.instance.init();

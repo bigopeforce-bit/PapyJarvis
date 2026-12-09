@@ -1048,6 +1048,22 @@ class PapyJarvisService extends ChangeNotifier {
       return;
     }
 
+    // 1c. Fast local device commands (no LLM): open apps/URLs, volume/torch/time/battery/etc.
+    if (SettingsService.instance.offlineFallbackEnabled) {
+      try {
+        final localReply = await OfflineCommandService.instance.tryHandle(trimmed);
+        if (localReply != null) {
+          _lastPapyJarvisSpeech = localReply;
+          _phase = PapyJarvisPhase.speaking;
+          _statusMessage = 'DONE // LOCAL ACTION';
+          notifyListeners();
+          await _voice.speak(localReply);
+          await _startFollowUpListening();
+          return;
+        }
+      } catch (_) {}
+    }
+
     // 2. Stand down / Sleep commands
     if (lower == 'stand down' ||
         lower == 'go to sleep' ||
