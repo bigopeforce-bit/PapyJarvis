@@ -477,16 +477,15 @@ class MainActivity : FlutterActivity() {
                lower.contains("google") ||
                lower.contains("j.a.r.v.i.s")
         if (direct) return true
-        // Fuzzy token fallback for STT mishears.
+        // Fuzzy token fallback for STT mishears (narrow: jarvis-like only, or papy after greeting).
+        // Intentionally excludes generic words (service/travis/davis/google) to avoid false wakes.
         val tokens = lower.split(Regex("[^a-z]+")).filter { it.isNotBlank() }
         val greetings = setOf("hey","hello","hi","ok","okay","yo","dear","listen")
         for (i in tokens.indices) {
             val t = tokens[i]
             val prevGreeting = i > 0 && greetings.contains(tokens[i - 1])
-            val closeJarvis = isCloseToken(t, listOf("papyjarvis","jarvis","jervis","javis","jarves","jarvice","charvis","garvis","gervis","jarvi","travis","davis"))
+            val closeJarvis = isCloseToken(t, listOf("papyjarvis","jarvis","jervis","javis","jarves","jarvice","charvis","garvis","gervis","jarvi"))
             val closePapy = isCloseToken(t, listOf("papy","poppy","pappy","papi","puppy","peppy","baby","bobby","bubby"))
-            // Only accept fuzzy jarvis-like tokens, or a papy-like token when preceded by a greeting.
-            // ("Papy Jarvis" forms are already handled by direct string checks above.)
             if (closeJarvis || (closePapy && prevGreeting)) return true
         }
         return false
@@ -495,12 +494,9 @@ class MainActivity : FlutterActivity() {
     private fun isCloseToken(token: String, targets: List<String>): Boolean {
         for (target in targets) {
             if (token == target) return true
+            if (token.length < 4) continue
             val d = levenshtein(token, target)
-            val maxD = when {
-                target.length <= 4 -> 1
-                target.length <= 7 -> 2
-                else -> 3
-            }
+            val maxD = if (target.length <= 5) 1 else 2
             if (d <= maxD) return true
             if (token.length >= 5 && target.length >= 5 && kotlin.math.abs(token.length - target.length) <= 2) {
                 if (token.startsWith(target) || target.startsWith(token)) return true

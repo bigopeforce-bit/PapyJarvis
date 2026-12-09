@@ -388,32 +388,31 @@ class PapyJarvisService extends ChangeNotifier {
 
     // 2. Comprehensive Wake Phrase Pattern + fuzzy fallback for STT mishears.
     final wakePattern = RegExp(
-      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|travis|service|davis|davies|harvest|jarvi|google|buddy)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
+      r'\b(?:(?:hey|hello|hi|okay|ok|yo|listen|wake\s+up|dear)\s+(?:papyjarvis|jarvis|papy|javis|jervis|jarves|jarvice|charvis|garvis|gervis|jarvi)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)\s+(?:wake\s+up|please|online)|(?:papyjarvis|jarvis|javis|jervis|jarves|jarvice|charvis|garvis|jarvi)|(?:hey|okay|ok|hello|hi)\s+(?:google|jarvis))\b',
       caseSensitive: false,
     );
 
     RegExpMatch? match = wakePattern.firstMatch(normalized);
     if (match == null) {
-      // Fuzzy match: detect "hey/hi/ok + <something close to jarvis/papyjarvis>"
+      // Fuzzy match: only accept jarvis-like mishears, or "papy" after a greeting.
+      // Intentionally excludes generic words ("service/travis/davis/google/buddy")
+      // to avoid false wakes from ambient conversation.
       final toks = normalized.toLowerCase().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
       final greetings = {'hey','hello','hi','okay','ok','yo','dear','listen'};
       for (var i = 0; i < toks.length; i++) {
         final t = toks[i].replaceAll(RegExp(r'[^a-z]'), '');
         if (t.isEmpty) continue;
         final prevGreeting = i > 0 && greetings.contains(toks[i - 1].replaceAll(RegExp(r'[^a-z]'), ''));
-        final looksLikeJarvis = _isCloseToken(t, const ['papyjarvis','jarvis','jervis','javis','jarves','jarvice','charvis','garvis','gervis','jarvi','travis','davis']);
+        final looksLikeJarvis = _isCloseToken(t, const ['papyjarvis','jarvis','jervis','javis','jarves','jarvice','charvis','garvis','gervis','jarvi']);
         final looksLikePapy = _isCloseToken(t, const ['papy','poppy','pappy','papi','puppy','peppy','baby','bobby','bubby']);
         final next = (i + 1 < toks.length) ? toks[i + 1].replaceAll(RegExp(r'[^a-z]'), '') : '';
         final nextLooksLikeJarvis = next.isNotEmpty && _isCloseToken(next, const ['jarvis','jervis','javis','jarves','jarvice','charvis','garvis','gervis','jarvi']);
-        // Only accept fuzzy jarvis-like tokens, or a papy-like token when preceded by a greeting.
-        // ("Papy Jarvis" two-word forms are already normalized to "papyjarvis" before this.)
+        // "Papy Jarvis" forms are already normalized to "papyjarvis" before this.
         if (looksLikeJarvis || (looksLikePapy && prevGreeting)) {
-          // Synthesize a match-like region by rebuilding around token index.
           final prefix = toks.sublist(0, i).join(' ');
           final wakeLen = (looksLikePapy && nextLooksLikeJarvis) ? (t.length + 1 + next.length) : t.length;
           final start = prefix.isEmpty ? 0 : prefix.length + 1;
           final end = (start + wakeLen).clamp(0, normalized.length);
-          // Fake a match by using a manual slice below.
           final before = normalized.substring(0, start).trim();
           final after = normalized.substring(end).trim();
           if (after.isNotEmpty) {
@@ -463,6 +462,10 @@ class PapyJarvisService extends ChangeNotifier {
           lowerBefore == 'wake up') {
         return '';
       }
+      // Ignore false wake matches inside ambient sentences like
+      // "Pass me that jar, visitor is here" (matched "jarvis" in "visitor").
+      final looksLikeAmbient = lowerBefore.split(RegExp(r'\s+')).length > 2;
+      if (looksLikeAmbient) return null;
       return before;
     }
 
@@ -475,10 +478,11 @@ class PapyJarvisService extends ChangeNotifier {
   static bool _isCloseToken(String token, List<String> targets) {
     for (final target in targets) {
       if (token == target) return true;
+      if (token.length < 4) continue;
       final d = _lev(token, target);
-      final maxD = target.length <= 4 ? 1 : (target.length <= 7 ? 2 : 3);
+      final maxD = target.length <= 5 ? 1 : 2;
       if (d <= maxD) return true;
-      // Only allow prefix match when lengths are close (avoids "papy" matching "papyjarvis").
+      // Prefix match only for similarly-sized tokens (avoids "jar" matching "jarvis").
       if (token.length >= 5 && target.length >= 5 && (token.length - target.length).abs() <= 2) {
         if (token.startsWith(target) || target.startsWith(token)) return true;
       }
