@@ -2594,8 +2594,19 @@ Mastering the boundless road.
       notifyListeners();
       String chatAnswer = '';
       try {
+        String deviceContext = '';
+        try {
+          final now = DateTime.now();
+          final battery = await PapyJarvisToolsService.instance.getBatteryStatus();
+          final level = battery['level'];
+          final charging = battery['charging'] == true;
+          deviceContext = 'Current local time: ${now.toLocal()}. ${level is num ? "Battery: ${level.round()}%${charging ? " (charging)" : ""}." : ""}';
+        } catch (_) {}
+        final prompt = deviceContext.isNotEmpty
+            ? '$deviceContext\nUser message: $trimmed'
+            : trimmed;
         final buffer = StringBuffer();
-        await for (final chunk in _ai.chatStream(message: trimmed, history: _dialogHistory)) {
+        await for (final chunk in _ai.chatStream(message: prompt, history: _dialogHistory)) {
           buffer.write(chunk);
           _lastPapyJarvisSpeech = buffer.toString();
           notifyListeners();
