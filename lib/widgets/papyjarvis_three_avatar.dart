@@ -63,7 +63,6 @@ class _PapyJarvisThreeAvatarState extends State<PapyJarvisThreeAvatar> {
       return AndroidView(
         viewType: 'com.papyjarvis/avatar',
         onPlatformViewCreated: _onPlatformViewCreated,
-        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
         creationParams: const <String, Object>{},
         creationParamsCodec: const StandardMessageCodec(),
       );
