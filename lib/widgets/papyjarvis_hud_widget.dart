@@ -10,6 +10,7 @@ import '../services/proactive_agent_service.dart';
 import '../services/settings_service.dart';
 import 'air_gestures_hud_widget.dart';
 import 'brain_dump_dialog.dart';
+import 'papyjarvis_three_avatar.dart';
 
 /// Next-Generation Stark Industries PapyJarvis 3D Hologram Consciousness Core.
 ///
@@ -353,7 +354,6 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
                                   child: SettingsService.instance.papyjarvisScreenStyle ==
                                           PapyJarvisScreenStyle.papyjarvis
                                       ? _buildHologramSuitStage(
-                                          arenaWidth: arenaWidth,
                                           arenaHeight: arenaHeight,
                                         )
                                       : _buildLivingSphereStage(
@@ -939,33 +939,21 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
   /// - Fine digital horizontal scanlines sweeping vertically over the suit
   /// - Touch drag with smooth 3D perspective tilt and spring-back (stable anchor, zero aggressive zooming)
   Widget _buildHologramSuitStage({
-    required double arenaWidth,
     required double arenaHeight,
   }) {
     final phase = _papyjarvis.phase;
     final isSpeaking = phase == PapyJarvisPhase.speaking;
     final isListening = phase == PapyJarvisPhase.listening;
-
-    final goldFactor = _colorController.value;
-    final themeColor = _getDynamicThemeColor(goldFactor);
-
-    // Smooth floating wave and gentle 3D micro-sway (living hologram presence, no aggressive zoom)
+    final themeColor = _getDynamicThemeColor(_colorController.value);
     final floatY = math.sin(_pacingController.value * 2 * math.pi) * 4.5;
-    final microSway = math.sin(_pacingController.value * 2 * math.pi) * 0.022;
-
-    // Proportional avatar height
     final avatarHeight = (arenaHeight * 0.72).clamp(320.0, 500.0);
     final avatarWidth = avatarHeight * (896 / 1200);
-
-    // Phase tint is applied as a holographic overlay over the live avatar image.
-
     final tiltX = (_dragOffset.dx * 0.0015).clamp(-0.20, 0.20);
     final tiltY = (_dragOffset.dy * 0.0015).clamp(-0.20, 0.20);
 
     return Stack(
       alignment: Alignment.center,
       children: [
-        // 1. Holographic Floor Emitter Pedestal
         Positioned.fill(
           child: CustomPaint(
             painter: PapyJarvisEmitterPedestalPainter(
@@ -975,161 +963,60 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
             ),
           ),
         ),
-
-        // 2. 3D Floating Hologram Suit Avatar (Steady scale, anchored with smooth 3D perspective)
         Transform.translate(
           offset: Offset(_dragOffset.dx, _dragOffset.dy + floatY - 10),
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(tiltX + microSway)
-              ..rotateX(-tiltY),
-            child: SizedBox(
-              width: avatarWidth,
-              height: avatarHeight,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Smooth, steady ambient aura backglow (gentle breathing)
-                  Container(
-                    width: avatarWidth * 0.72,
-                    height: avatarHeight * 0.72,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: themeColor.withValues(
-                            alpha: isSpeaking || isListening ? 0.26 : 0.15,
-                          ),
-                          blurRadius: 38,
-                          spreadRadius: 6,
+          child: SizedBox(
+            width: avatarWidth,
+            height: avatarHeight,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: avatarWidth * 0.72,
+                  height: avatarHeight * 0.72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: themeColor.withValues(
+                          alpha: isSpeaking || isListening ? 0.26 : 0.15,
                         ),
-                      ],
-                    ),
+                        blurRadius: 38,
+                        spreadRadius: 6,
+                      ),
+                    ],
                   ),
-
-                  // 3D Orbital Holographic Torso Rings (Moving orbital animations like Arc Reactor)
-                  Positioned.fill(
+                ),
+                Positioned.fill(
+                  child: PapyJarvisThreeAvatar(
+                    phase: phase.name,
+                    color: themeColor,
+                    tiltX: tiltX,
+                    tiltY: tiltY,
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
                     child: CustomPaint(
-                      painter: PapyJarvisHoloTorsoRingsPainter(
-                        ringProgress: _ringsController.value,
+                      painter: PapyJarvisChestSonicWavePainter(
+                        waveProgress: _waveController.value,
                         color: themeColor,
                         active: isSpeaking || isListening,
                       ),
                     ),
                   ),
-
-                  // Live PapyJarvis Avatar (user-selected on-screen avatar)
-                  SizedBox(
-                    width: avatarWidth,
-                    height: avatarHeight,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(avatarWidth * 0.22),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.asset(
-                            'assets/images/papyjarvis_live_avatar.jpg',
-                            fit: BoxFit.cover,
-                            alignment: const Alignment(0, -0.15),
-                            errorBuilder: (_, __, ___) => Image.asset(
-                              'assets/images/papyjarvis_male_hologram.png',
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                          // Holographic color wash follows phase (cyan/purple/gold)
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  themeColor.withValues(alpha: 0.10),
-                                  Colors.transparent,
-                                  themeColor.withValues(alpha: 0.18),
-                                  const Color(0xCC02060D),
-                                ],
-                                stops: const [0.0, 0.28, 0.72, 1.0],
-                              ),
-                            ),
-                          ),
-                          // Subtle scan sheen
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment(-1.0 + (_pulseController.value * 2), -1),
-                                end: Alignment(1.0 + (_pulseController.value * 2), 1),
-                                colors: [
-                                  Colors.transparent,
-                                  Colors.white.withValues(alpha: 0.03),
-                                  themeColor.withValues(alpha: 0.10),
-                                  Colors.transparent,
-                                ],
-                                stops: const [0.0, 0.45, 0.55, 1.0],
-                              ),
-                            ),
-                          ),
-                          // Rim tint
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border.all(color: themeColor.withValues(alpha: 0.28), width: 1.2),
-                              borderRadius: BorderRadius.circular(avatarWidth * 0.22),
-                            ),
-                          ),
-                        ],
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: PapyJarvisSuitScanlinePainter(
+                        progress: _pulseController.value,
+                        color: themeColor,
                       ),
                     ),
                   ),
-
-                  // Subtle calm Arc Reactor breathing glow at chest core
-                  Positioned(
-                    top: avatarHeight * 0.36,
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: themeColor.withValues(
-                              alpha: isSpeaking || isListening
-                                  ? (0.42 + math.sin(_pulseController.value * 2 * math.pi) * 0.14)
-                                  : (0.20 + math.sin(_pulseController.value * 2 * math.pi) * 0.08),
-                            ),
-                            blurRadius: 20,
-                            spreadRadius: 4,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Subtle Chest Arc Reactor Acoustic Ripples (Calm, non-erratic)
-                  if (isSpeaking || isListening)
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: PapyJarvisChestSonicWavePainter(
-                          waveProgress: _waveController.value,
-                          color: themeColor,
-                          active: true,
-                        ),
-                      ),
-                    ),
-
-                  // Digital Raster Scanlines Sweeping Suit
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: PapyJarvisSuitScanlinePainter(
-                          progress: _pulseController.value,
-                          color: themeColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -2086,8 +1973,9 @@ class PapyJarvisChestSonicWavePainter extends CustomPainter {
     if (!active) return;
 
     final cx = size.width / 2;
-    // Chest node is around 38% down the suit
-    final cy = size.height * 0.38;
+    // Keep aligned to the three.js reactor projection; tool/test_avatar_frame.js
+    // verifies this fraction against the shared camera framing constants.
+    final cy = size.height * 0.5257;
 
     for (int i = 0; i < 2; i++) {
       final p = (waveProgress + i * 0.50) % 1.0;

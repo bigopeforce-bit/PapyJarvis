@@ -41,9 +41,30 @@ jobs:
         run: flutter pub get
 
       - name: Static analysis
-        # Errors and warnings stay fatal; infos (e.g. Flutter's
-        # material.dart deprecation sweep) do not fail the build.
-        run: flutter analyze --no-fatal-infos
+        # Keep infos non-fatal, but surface individual errors/warnings as
+        # GitHub annotations as well as console output so failed CI runs are
+        # diagnosable even when raw Actions logs cannot be retrieved.
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > /tmp/flutter-analyze.txt 2>&1
+          analyze_status=$?
+          cat /tmp/flutter-analyze.txt
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          pattern = re.compile(r'^\s*(error|warning)\s+•\s+(.+?)\s+•\s+(.+?):(\d+):(\d+)\s+•\s+(.+)$')
+          for text in pathlib.Path('/tmp/flutter-analyze.txt').read_text().splitlines():
+              match = pattern.match(text)
+              if not match:
+                  continue
+              severity, message, path, line, column, _code = match.groups()
+              message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::error file={path},line={line},col={column}::{severity}: {message}')
+          PY
+          exit "$analyze_status"
 
       - name: Tests
         run: flutter test
