@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#02060d">
+  <title>PapyJarvis 3D Avatar Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #02060d; }
+    body { background: transparent; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #hint { position: fixed; inset: auto 0 20px; text-align: center; color: #73eaff;
+      font: 10px/1.4 ui-monospace, monospace; letter-spacing: .2em; opacity: 0;
+      transition: opacity .5s; pointer-events: none; text-shadow: 0 0 12px #00e5ff; }
+  </style>
+</head>
+<body>
+  <canvas id="avatar" aria-label="Animated PapyJarvis hologram avatar"></canvas>
+  <div id="hint">PAPYJARVIS // DRAG TO ORBIT</div>
+  <script src="three.global.js"></script>
+  <script src="papyjarvis_avatar.js"></script>
+  <script>
+    (function () {
+      var canvas = document.getElementById('avatar');
+      if (window.PJAvatarScene && window.THREE) window.PJAvatarScene.start(canvas);
+    })();
+  </script>
+</body>
+</html>
