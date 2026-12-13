@@ -354,7 +354,6 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
                                   child: SettingsService.instance.papyjarvisScreenStyle ==
                                           PapyJarvisScreenStyle.papyjarvis
                                       ? _buildHologramSuitStage(
-                                          arenaWidth: arenaWidth,
                                           arenaHeight: arenaHeight,
                                         )
                                       : _buildLivingSphereStage(
@@ -940,7 +939,6 @@ class _PapyJarvisHudWidgetState extends State<PapyJarvisHudWidget>
   /// - Fine digital horizontal scanlines sweeping vertically over the suit
   /// - Touch drag with smooth 3D perspective tilt and spring-back (stable anchor, zero aggressive zooming)
   Widget _buildHologramSuitStage({
-    required double arenaWidth,
     required double arenaHeight,
   }) {
     final phase = _papyjarvis.phase;
